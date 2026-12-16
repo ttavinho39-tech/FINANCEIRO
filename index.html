@@ -299,6 +299,27 @@ function accName(id){var a=S.accounts.filter(function(x){return x.id===id})[0];r
 function bal(a){return S.tx.filter(function(x){return x.acc===a.id}).reduce(function(s,x){return s+(x.type==="e"?x.val:-x.val)},a.initial)}
 function el(t,c,x){var e=document.createElement(t);if(c)e.className=c;if(x!==undefined)e.textContent=x;return e}
 function delBtn(label,fn){var b=el("button","x","×");b.setAttribute("aria-label",label);b.onclick=fn;return b}
+function removeTransaction(id){
+  if(!currentUser||!db||activePerson!==myPerson){
+    status("Entre no seu próprio espaço para apagar lançamentos.");
+    return;
+  }
+  var item=S.tx.find(function(x){return x.id===id});
+  if(!item)return;
+  if(!confirm("Apagar o lançamento \""+item.desc+"\" de "+brl.format(item.val)+"?"))return;
+  status("Apagando lançamento...");
+  db.ref("spaces/"+myPerson).transaction(function(data){
+    if(!data||!Array.isArray(data.tx))return;
+    data.tx=data.tx.filter(function(x){return x.id!==id});
+    return data;
+  },function(error,committed){
+    if(error){status("Não foi possível apagar: "+error.message);return;}
+    if(!committed){status("O lançamento não foi alterado. Atualize a página e tente novamente.");return;}
+    S.tx=S.tx.filter(function(x){return x.id!==id});
+    render();
+    status("Lançamento apagado e sincronizado.");
+  },false);
+}
 
 function renderMine(){
   $("ml").textContent=mLabel(sel);
@@ -318,7 +339,7 @@ function renderMine(){
     l.appendChild(el("div",0,x.desc));l.appendChild(el("small",0,d[2]+"/"+d[1]+" · "+x.cat));
     var v=el("span","v",(x.type==="e"?"+ ":"− ")+brl.format(x.val));v.style.color=x.type==="e"?"var(--g1)":"var(--redtx)";
     r.appendChild(l);r.appendChild(v);
-    r.appendChild(delBtn("Apagar "+x.desc,function(){S.tx=S.tx.filter(function(y){return y.id!==x.id});save();render()}));
+    r.appendChild(delBtn("Apagar "+x.desc,function(){removeTransaction(x.id)}));
     ex.appendChild(r);
   });
   // categorias
