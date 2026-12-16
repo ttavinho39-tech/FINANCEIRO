@@ -210,9 +210,9 @@ footer{padding-top:16px}
 <details class="card details-card" id="statementImport">
   <summary>Importar extrato bancário (grátis)</summary>
   <div class="details-body">
-    <p class="form-help">Importe um arquivo OFX ou CSV baixado no aplicativo do seu banco. A importação é feita somente no seu espaço; não precisamos da sua senha bancária.</p>
-    <label for="statementFile">Arquivo OFX ou CSV</label>
-    <input id="statementFile" type="file" accept=".ofx,.csv,text/csv,application/x-ofx">
+    <p class="form-help">Importe um extrato em PDF (com texto selecionável), OFX ou CSV baixado no aplicativo do seu banco. Confira se as movimentações foram identificadas corretamente antes de usar os dados. A importação é feita somente no seu espaço; não precisamos da sua senha bancária.</p>
+    <label for="statementFile">Arquivo PDF, OFX ou CSV</label>
+    <input id="statementFile" type="file" accept=".pdf,.ofx,.csv,application/pdf,text/csv,application/x-ofx">
     <button type="button" class="go" id="importStatement">Importar lançamentos</button>
     <p class="msg" id="importMsg" role="status"></p>
   </div>
@@ -258,6 +258,7 @@ footer{padding-top:16px}
 <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-database-compat.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
 <script>
 // PREENCHER com a configuração do seu projeto Firebase quando ele for criado.
 var firebaseConfig = {
@@ -637,31 +638,72 @@ function statementTransactions(text,fileName){
   });
   return rows;
 }
-$("importStatement").onclick=function(){
-  var file=$("statementFile").files&&$("statementFile").files[0];
-  var msg=$("importMsg");
-  if(!file){msg.textContent="Escolha um arquivo OFX ou CSV primeiro.";return}
+function classifyPdfStatementLine(line){
+  var lower=line.toLowerCase();
+  if(/\b(credito|crédito|recebido|recebimento|deposito|depósito|salario|salário|estorno|cashback|rendimento|entrada)\b/.test(lower)||/\b(c)\s*$/.test(lower))return "e";
+  if(/\b(debito|débito|compra|pagamento|saque|tarifa|anuidade|enviado|envio|pix\s+realizado|transferencia\s+enviada|transferência\s+enviada|boleto)\b/.test(lower)||/\b(d)\s*$/.test(lower))return "g";
+  return "";
+}
+function pdfStatementTransactions(text){
+  var rows=[],lines=String(text||"").split(/\n+/);
+  var dateRe=/\b(\d{2}\/\d{2}\/\d{4}|\d{2}\/\d{2}\/\d{2}|\d{4}-\d{2}-\d{2})\b/;
+  var moneyRe=/(?:R\$\s*)?-?\d{1,3}(?:\.\d{3})*,\d{2}|-?\d+,\d{2}/g;
+  lines.forEach(function(line){
+    line=line.replace(/\s+/g," ").trim();
+    var dm=line.match(dateRe),matches=line.match(moneyRe);
+    if(!dm||!matches||/saldo anterior|saldo do dia|saldo disponível|saldo disponivel|saldo final|limite disponível|limite disponivel/i.test(line))return;
+    var date=parseStatementDate(dm[1]),raw=matches[matches.length-1].replace(/R\$\s*/g,"").replace(/\./g,"").replace(",",".");
+    var amount=Math.abs(parseFloat(raw)),type=classifyPdfStatementLine(line);
+    if(!date||!isFinite(amount)||amount===0||!type)return;
+    var desc=line.replace(dm[1],"").replace(matches[matches.length-1],"").replace(/\b[CD]\s*$/i,"").replace(/\s+/g," ").trim();
+    if(!desc||desc.length<2)desc="Movimentação bancária";
+    rows.push({date:date,desc:desc.slice(0,100),amount:amount,type:type});
+  });
+  return rows;
+}
+async function readPdfStatement(file){
+  if(!window.pdfjsLib)throw new Error("O leitor de PDF não carregou. Verifique sua conexão e atualize a página.");
+  pdfjsLib.GlobalWorkerOptions.workerSrc="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
+  var data=await file.arrayBuffer(),pdf=await pdfjsLib.getDocument({data:data}).promise,all=[];
+  for(var p=1;p<=pdf.numPages;p++){
+    var page=await pdf.getPage(p),content=await page.getTextContent(),groups={};
+    content.items.forEach(function(item){
+      if(!item.str||!item.str.trim())return;
+      var y=Math.round(item.transform[5]/3)*3;
+      (groups[y]||(groups[y]=[])).push({x:item.transform[4],text:item.str});
+    });
+    Object.keys(groups).sort(function(a,b){return Number(b)-Number(a)}).forEach(function(y){
+      all.push(groups[y].sort(function(a,b){return a.x-b.x}).map(function(x){return x.text}).join(" "));
+    });
+  }
+  var text=all.join("\n");
+  if(text.replace(/\s/g,"").length<30)throw new Error("Esse PDF parece ser uma digitalização/imagem. Por enquanto, preciso de um PDF com texto selecionável ou de um OFX/CSV.");
+  return pdfStatementTransactions(text);
+}
+function commitStatementRows(parsed,msg){
+  if(!parsed.length){msg.textContent="Não encontrei movimentações com data, valor e tipo identificáveis. O formato do extrato pode ser diferente.";return}
+  if(!S.accounts||!S.accounts.length)S.accounts=[{id:"bk",name:"Conta principal",type:"conta",initial:0}];
+  var added=0,ignored=0;
+  parsed.forEach(function(item){
+    var duplicate=S.tx.some(function(old){return old.date===item.date&&old.desc===item.desc&&old.type===item.type&&Math.abs(Number(old.val)-item.amount)<0.005});
+    if(duplicate){ignored++;return}
+    S.tx.push(tx(item.date,item.desc,item.type==="e"?"Entrada":"Outros",S.accounts[0].id,item.type,item.amount));added++;
+  });
+  if(added){sel=parsed[parsed.length-1].date.slice(0,7);save();render()}
+  msg.textContent=added+" lançamento(s) importado(s). "+ignored+" duplicado(s) ignorado(s).";
+  $("statementFile").value="";
+}
+$("importStatement").onclick=async function(){
+  var file=$("statementFile").files&&$("statementFile").files[0],msg=$("importMsg");
+  if(!file){msg.textContent="Escolha um arquivo PDF, OFX ou CSV primeiro.";return}
   if(activePerson!==myPerson||!currentUser){msg.textContent="Entre no seu próprio espaço para importar.";return}
-  var reader=new FileReader();
   msg.textContent="Lendo extrato...";
-  reader.onload=function(){
-    try{
-      var parsed=statementTransactions(String(reader.result||""),file.name);
-      if(!parsed.length){msg.textContent="Não encontrei movimentações válidas nesse arquivo.";return}
-      if(!S.accounts||!S.accounts.length)S.accounts=[{id:"bk",name:"Conta principal",type:"conta",initial:0}];
-      var added=0,ignored=0;
-      parsed.forEach(function(item){
-        var duplicate=S.tx.some(function(old){return old.date===item.date&&old.desc===item.desc&&old.type===item.type&&Math.abs(Number(old.val)-item.amount)<0.005});
-        if(duplicate){ignored++;return}
-        S.tx.push(tx(item.date,item.desc,item.type==="e"?"Entrada":"Outros",S.accounts[0].id,item.type,item.amount));added++;
-      });
-      if(added){sel=parsed[parsed.length-1].date.slice(0,7);save();render()}
-      msg.textContent=added+" lançamento(s) importado(s). "+ignored+" duplicado(s) ignorado(s).";
-      $("statementFile").value="";
-    }catch(err){msg.textContent=err.message||"Não foi possível importar esse arquivo."}
-  };
-  reader.onerror=function(){msg.textContent="Falha ao ler o arquivo."};
-  reader.readAsText(file,"UTF-8");
+  try{
+    var parsed;
+    if(/\.pdf$/i.test(file.name)){parsed=await readPdfStatement(file)}
+    else{var text=await file.text();parsed=statementTransactions(text,file.name)}
+    commitStatementRows(parsed,msg);
+  }catch(err){msg.textContent=err.message||"Não foi possível importar esse arquivo."}
 };
 
 $("logout").onclick=function(){if(liveRef){liveRef.off();liveRef=null;}auth.signOut()};
