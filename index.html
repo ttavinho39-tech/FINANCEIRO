@@ -10,17 +10,17 @@
 <link rel="apple-touch-icon" href="./icon.svg">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="apple-mobile-web-app-title" content="Finanças">
+<meta name="apple-mobile-web-app-title" content="US GURI FINANÇAS">
 <meta name="mobile-web-app-capable" content="yes">
-<meta name="application-name" content="Minhas finanças">
-<title>Gastos</title>
+<meta name="application-name" content="US GURI FINANÇAS">
+<title>US GURI FINANÇAS</title>
 <meta name="claude:search" content="App de finanças em grupo para celular, em preto, vermelho e cinza. Cada pessoa lança os próprios gastos e entradas, cria contas e vê a sobra do mês; abas mostram os gastos de cada amigo e um resumo de quem gastou quanto. Tem a ilustração de um Fiat Stilo 2004 cinza no topo.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;800&family=Instrument+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Bungee&family=Space+Grotesk:wght@400;500;600;700&family=Instrument+Sans:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
 :root{color-scheme:dark;--bg:#090B0E;--surface:#14191F;--raised:#1D252D;--ink:#F4F7FA;--muted:#9AA6B2;--line:#303B46;--red:#AEB7C1;--redtx:#E2E6EA;--accent-bg:#292F36;--g1:#D4DDE5;--g2:#94A3B8;--accent:#AEB7C1;--accent-soft:#292F36;
- --display:"Bricolage Grotesque","Trebuchet MS",Arial,sans-serif;--body:"Instrument Sans",Arial,sans-serif;
+ --display:"Bungee","Trebuchet MS",Arial,sans-serif;--body:"Space Grotesk","Instrument Sans",Arial,sans-serif;
  box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
 html{scroll-padding-top:env(safe-area-inset-top,0px);background:var(--bg)}
 *,*::before,*::after{box-sizing:inherit}
@@ -160,12 +160,39 @@ footer{padding-top:16px}
 @media(max-width:420px){.stats{grid-template-columns:repeat(3,minmax(0,1fr))}.stat b{font-size:.83rem}.stat span{font-size:.68rem}.big{font-size:2.55rem}.top{align-items:flex-start}.top-actions{gap:7px}}
 
 .general-card{grid-column:1/-1!important}.general-stats,.general-highlights{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:14px 0 20px}.general-stats>div,.general-highlights>div{background:#202730;border:1px solid #303943;border-radius:12px;padding:14px;min-width:0}.general-stats small,.general-highlights small{display:block;color:var(--muted);font-size:.78rem;margin-bottom:6px}.general-stats b,.general-highlights b{display:block;font-size:1rem;overflow-wrap:anywhere}.general-highlights{grid-template-columns:repeat(2,minmax(0,1fr))}.general-chart-wrap{display:grid;grid-template-columns:minmax(160px,.8fr) minmax(0,1.2fr);gap:24px;align-items:center;margin:20px 0}.general-pie{width:min(220px,62vw);aspect-ratio:1;border-radius:50%;margin:12px auto;background:#303943;position:relative}.general-pie:after{content:"";position:absolute;inset:27%;border-radius:50%;background:#171d23;border:1px solid #303943}.general-legend-row{display:grid;grid-template-columns:12px 1fr auto auto;gap:8px;align-items:center;padding:9px 0;border-bottom:1px solid var(--line)}.general-legend-row .dot{width:10px;height:10px;margin:0}.general-person{font-size:.9rem}.general-amount{font-size:.88rem}.general-percent{color:var(--muted);font-size:.78rem;min-width:42px;text-align:right}.general-rank{display:flex;justify-content:space-between;gap:12px;align-items:center;padding:12px 0;border-bottom:1px solid var(--line)}.general-rank-name{display:flex;flex-direction:column;gap:2px}.general-rank-name small{color:var(--muted);font-size:.78rem}@media(max-width:560px){.general-stats{grid-template-columns:1fr 1fr}.general-stats>div:last-child{grid-column:1/-1}.general-chart-wrap{grid-template-columns:1fr;gap:12px}.general-pie{width:190px}.general-highlights{grid-template-columns:1fr}}
+
+/* Identidade US GURI FINANÇAS — visual urbano, forte e legível */
+:root{--display:"Bungee","Trebuchet MS",Arial,sans-serif;--body:"Space Grotesk","Instrument Sans",Arial,sans-serif}
+body{font-family:var(--body);background:radial-gradient(ellipse at 50% -18%,#382025 0%,#111317 38%,#090b0e 76%)}
+.brand-lockup{display:flex;flex-direction:column;gap:3px;min-width:0}
+.brand-kicker{font:700 .62rem var(--body);letter-spacing:.24em;color:#e45b63}
+.top h1{font:400 clamp(1.25rem,3.5vw,2.15rem)/1.12 var(--display);letter-spacing:.015em;color:#f5f5f5;text-shadow:3px 3px 0 #8f202b,6px 6px 0 #000;white-space:normal}
+.top h1 span{color:#e34b55}
+.top .sub{font:600 .78rem var(--body);letter-spacing:.045em;color:#aeb7c1;margin-top:8px}
+.top{border-bottom:2px solid #8f2932;position:relative}
+.top:after{content:"";position:absolute;bottom:-2px;left:0;width:96px;height:2px;background:#f05a62}
+.login-brand{font:400 clamp(1.35rem,7vw,2rem)/1.2 var(--display);color:#f6f6f6;text-shadow:3px 3px 0 #a52b36;margin-bottom:16px}
+.login-brand span{color:#e34b55}
+.login-card h2{font:700 1.15rem var(--body);letter-spacing:.01em}
+h2{font-family:var(--body);font-weight:700;letter-spacing:-.035em}
+.nav b{font-family:var(--body);font-weight:700;letter-spacing:.04em}
+.tabs button strong{font-family:var(--body);font-weight:700;letter-spacing:.015em}
+.hero{border:1px solid #56343a!important;background:linear-gradient(135deg,#32191e 0%,#1b1d22 48%,#15191e 100%)!important;position:relative;overflow:hidden}
+.hero:after{content:"US GURI";position:absolute;right:18px;top:12px;font:400 clamp(1.4rem,4vw,2.6rem) var(--display);color:#fff;opacity:.045;pointer-events:none}
+.hero .big{font-family:var(--display);font-size:clamp(2rem,5.5vw,3.5rem);letter-spacing:.015em;text-shadow:2px 3px 0 #0008}
+.card{border-color:#30343c;box-shadow:0 10px 28px #0003}
+.card h2{font-size:1.08rem}
+.go{font-family:var(--body);font-weight:700;letter-spacing:.045em;text-transform:uppercase}
+.seg button{font-family:var(--body);font-weight:700}
+.lbl,.stat span,.form-help,label{font-family:var(--body)}
+@media(max-width:420px){.brand-kicker{font-size:.55rem}.top h1{font-size:1.15rem}.top .sub{font-size:.68rem}.car{width:70px;height:58px}}
+
 </style>
 </head>
 <body>
 <section class="login-screen" id="loginScreen">
   <div class="login-card">
-    <h2>Minhas finanças</h2>
+    <div class="login-brand">US GURI <span>FINANÇAS</span></div><h2>Bem-vindo à resenha</h2>
     <p>Entre com seu e-mail e sua senha para acessar sua dashboard.</p>
     <form id="loginForm">
       <label for="loginEmail">E-mail</label><input id="loginEmail" type="email" autocomplete="username" required placeholder="seu@email.com">
@@ -178,7 +205,7 @@ footer{padding-top:16px}
 </section>
 <main id="appShell" hidden>
 <header class="top">
-  <div><h1>Minhas finanças</h1><p class="sub" id="st">Entre para continuar</p></div>
+  <div class="brand-lockup"><div class="brand-kicker">A RESENHA É SÉRIA</div><h1>US GURI <span>FINANÇAS</span></h1><p class="sub" id="st">Seu dinheiro. Sua visão. Seu controle.</p></div>
   <div class="top-actions"><button id="logout" type="button">Sair</button><img class="car" id="personArt" alt="Imagem do espaço pessoal"></div>
 </header>
 
