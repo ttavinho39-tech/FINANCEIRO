@@ -312,20 +312,44 @@ function removeTransaction(id){
     status("Entre no seu próprio espaço para apagar lançamentos.");
     return;
   }
-  var item=S.tx.find(function(x){return x.id===id});
-  if(!item)return;
+  var item=(Array.isArray(S.tx)?S.tx:[]).find(function(x){return x&&String(x.id)===String(id)});
+  if(!item){status("Não encontrei esse lançamento. Atualize a página e tente novamente.");return;}
   if(!confirm("Apagar o lançamento \""+item.desc+"\" de "+brl.format(item.val)+"?"))return;
   status("Apagando lançamento...");
-  db.ref("spaces/"+myPerson).transaction(function(data){
-    if(!data||!Array.isArray(data.tx))return;
-    data.tx=data.tx.filter(function(x){return x.id!==id});
+  var ref=db.ref("spaces/"+myPerson);
+  ref.transaction(function(data){
+    if(!data)return;
+    var entries=data.tx;
+    if(Array.isArray(entries)){
+      data.tx=entries.filter(function(x){return !x||String(x.id)!==String(id)});
+    }else if(entries&&typeof entries==="object"){
+      var cleaned={};
+      Object.keys(entries).forEach(function(key){
+        var x=entries[key];
+        if(!x||String(x.id)!==String(id))cleaned[key]=x;
+      });
+      data.tx=cleaned;
+    }else{return;}
     return data;
-  },function(error,committed){
-    if(error){status("Não foi possível apagar: "+error.message);return;}
-    if(!committed){status("O lançamento não foi alterado. Atualize a página e tente novamente.");return;}
-    S.tx=S.tx.filter(function(x){return x.id!==id});
+  },function(error,committed,snapshot){
+    if(error){
+      status("Falha ao apagar no Firebase: "+(error.message||error.code||"erro desconhecido"));
+      return;
+    }
+    if(!committed){
+      status("O Firebase não confirmou a exclusão. Verifique sua conexão e as regras do banco.");
+      return;
+    }
+    var fresh=snapshot&&snapshot.val();
+    if(fresh&&Array.isArray(fresh.tx))S=fresh;
+    else if(fresh&&fresh.tx&&typeof fresh.tx==="object"){
+      fresh.tx=Object.keys(fresh.tx).map(function(key){return fresh.tx[key]}).filter(Boolean);
+      S=fresh;
+    }else{
+      S.tx=(S.tx||[]).filter(function(x){return String(x.id)!==String(id)});
+    }
     render();
-    status("Lançamento apagado e sincronizado.");
+    status("Lançamento apagado e confirmado no Firebase.");
   },false);
 }
 
