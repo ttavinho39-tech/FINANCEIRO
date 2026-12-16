@@ -77,10 +77,10 @@ footer{color:var(--muted);font-size:.8rem;text-align:center;margin-top:8px}
 .details-hint{color:var(--muted);font-size:.8rem;margin:0 0 10px}
 .form-help{color:var(--muted);font-size:.8rem;margin:0 0 8px}
 .tabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:0 0 16px;padding-bottom:2px}
-.tabs button{min-width:0;min-height:116px;padding:8px 5px;border-radius:13px;border:1px solid var(--line);background:var(--surface);color:var(--ink);font:600 .88rem var(--body);cursor:pointer;text-align:center;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;transition:border-color .15s,background .15s}
+.tabs button{min-width:0;min-height:116px;padding:8px 5px;border-radius:12px;border:1px solid color-mix(in srgb,var(--person-color) 62%,transparent);background:color-mix(in srgb,var(--person-color) 19%,var(--surface));color:var(--ink);font:600 .88rem var(--body);cursor:pointer;text-align:center;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;transition:border-color .15s,background .15s;box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--person-color) 12%,transparent)}
 .tabs button .space-sub{font-size:.65rem;font-weight:400;color:var(--muted)}
 .tabs button img{display:block;width:100%;height:68px;object-fit:contain;filter:drop-shadow(0 3px 5px #0008)}
-.tabs button[aria-selected="true"]{background:var(--space-bg,var(--raised));border-color:var(--space-accent,var(--red));box-shadow:inset 0 0 0 1px var(--space-accent,var(--red))}
+.tabs button[aria-selected="true"]{background:color-mix(in srgb,var(--person-color) 34%,var(--surface));border-color:var(--person-color);box-shadow:inset 0 0 0 1px var(--person-color),0 0 14px color-mix(in srgb,var(--person-color) 18%,transparent)}
 .tabs button[aria-selected="true"] .space-sub{color:var(--ink);opacity:.78}
 @media(min-width:560px){.tabs{grid-template-columns:repeat(4,minmax(0,1fr))}.tabs button{min-height:150px}.tabs button img{height:94px}}
 
@@ -327,6 +327,8 @@ function renderTabs(){
   art.alt=activePerson==="Vareio"?"PlayStation 5 Black Edition":activePerson==="Dilo"?"Honda City 2014 branco":activePerson==="Cauã"?"Honda Twister 2008":"Fiat Stilo prata";
   PEOPLE.forEach(function(name){
     var b=el("button");b.type="button";b.dataset.person=name;
+    var personColors={"Vieira":"#D32F2F","Cauã":"#2878C8","Dilo":"#27966F","Vareio":"#8B5CF6"};
+    b.style.setProperty("--person-color",personColors[name]||"#22D3EE");
     b.setAttribute("role","tab");
     b.setAttribute("aria-selected",name===activePerson?"true":"false");
     var title=el("strong",0,name);
