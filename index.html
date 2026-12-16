@@ -159,6 +159,7 @@ footer{padding-top:16px}
 #mine>.hero{padding:22px 18px}.stats{gap:12px}.tabs{gap:8px}.tabs button{min-height:62px;padding:9px 11px}.car{width:82px;height:66px}}
 @media(max-width:420px){.stats{grid-template-columns:repeat(3,minmax(0,1fr))}.stat b{font-size:.83rem}.stat span{font-size:.68rem}.big{font-size:2.55rem}.top{align-items:flex-start}.top-actions{gap:7px}}
 
+.general-card{grid-column:1/-1!important}.general-stats,.general-highlights{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:14px 0 20px}.general-stats>div,.general-highlights>div{background:#202730;border:1px solid #303943;border-radius:12px;padding:14px;min-width:0}.general-stats small,.general-highlights small{display:block;color:var(--muted);font-size:.78rem;margin-bottom:6px}.general-stats b,.general-highlights b{display:block;font-size:1rem;overflow-wrap:anywhere}.general-highlights{grid-template-columns:repeat(2,minmax(0,1fr))}.general-chart-wrap{display:grid;grid-template-columns:minmax(160px,.8fr) minmax(0,1.2fr);gap:24px;align-items:center;margin:20px 0}.general-pie{width:min(220px,62vw);aspect-ratio:1;border-radius:50%;margin:12px auto;background:#303943;position:relative}.general-pie:after{content:"";position:absolute;inset:27%;border-radius:50%;background:#171d23;border:1px solid #303943}.general-legend-row{display:grid;grid-template-columns:12px 1fr auto auto;gap:8px;align-items:center;padding:9px 0;border-bottom:1px solid var(--line)}.general-legend-row .dot{width:10px;height:10px;margin:0}.general-person{font-size:.9rem}.general-amount{font-size:.88rem}.general-percent{color:var(--muted);font-size:.78rem;min-width:42px;text-align:right}.general-rank{display:flex;justify-content:space-between;gap:12px;align-items:center;padding:12px 0;border-bottom:1px solid var(--line)}.general-rank-name{display:flex;flex-direction:column;gap:2px}.general-rank-name small{color:var(--muted);font-size:.78rem}@media(max-width:560px){.general-stats{grid-template-columns:1fr 1fr}.general-stats>div:last-child{grid-column:1/-1}.general-chart-wrap{grid-template-columns:1fr;gap:12px}.general-pie{width:190px}.general-highlights{grid-template-columns:1fr}}
 </style>
 </head>
 <body>
@@ -244,6 +245,13 @@ footer{padding-top:16px}
   <button class="go" id="gs">Salvar nome</button><p class="msg" id="gm" role="status"></p>
   <p class="sub">O grupo vê só os seus gastos. Entradas, contas e saldos ficam privados.</p></section>
 </div>
+<section class="card general-card" id="generalPanel" hidden>
+<h2>Visão geral do grupo</h2><p class="form-help">Comparativo dos quatro integrantes no mês selecionado.</p>
+<div class="general-stats"><div><small>Entradas do grupo</small><b id="generalIncome">R$ 0,00</b></div><div><small>Despesas do grupo</small><b id="generalSpent">R$ 0,00</b></div><div><small>Saldo do grupo</small><b id="generalBalance">R$ 0,00</b></div></div>
+<div class="general-highlights"><div><small>Maior gasto</small><b id="generalTopSpent">—</b></div><div><small>Maior saldo positivo</small><b id="generalBestSaver">—</b></div></div>
+<div class="general-chart-wrap"><div><h2>Participação nos gastos</h2><div class="general-pie" id="generalPie" role="img" aria-label="Gráfico de pizza dos gastos por integrante"></div></div><div><h2>Gastos por pessoa</h2><div id="generalLegend"></div></div></div>
+<h2>Ranking de despesas</h2><div id="generalRanking"></div><p class="msg" id="generalStatus" role="status"></p>
+</section>
 <div id="oth" hidden></div>
 <footer>Seus lançamentos ficam salvos na sua conta. Cada pessoa edita só os próprios dados.</footer>
 </main>
@@ -274,6 +282,7 @@ function tx(d,s,c,a,t,v){return{id:uid(),date:d,desc:s,cat:c,acc:a,type:t,val:v}
 function seed(){return{accounts:[{id:"bk",name:"Conta do banco",type:"conta",initial:0}],tx:[]}}
 var PEOPLE=["Vareio","Dilo","Cauã","Vieira"];
 var activePerson="Vieira";
+var currentView="person";
 var S=seed();
 var synced=false,timer=0,kind="g";
 var now=new Date(),sel=now.getFullYear()+"-"+String(now.getMonth()+1).padStart(2,"0");
@@ -418,24 +427,85 @@ function applyTheme(){
 }
 function renderTabs(){
   var t=$("tb");t.hidden=false;t.textContent="";
-  var art=$("personArt");
-  var customPhoto=S&&S.settings&&S.settings.photo;
+  var art=$("personArt"),customPhoto=S&&S.settings&&S.settings.photo;
   if(customPhoto||personArt[activePerson]){art.src=customPhoto||personArt[activePerson];art.hidden=false;}else{art.removeAttribute("src");art.hidden=true;}
   art.alt=activePerson==="Vareio"?"PlayStation 5 Black Edition":activePerson==="Dilo"?"Honda City 2014 branco":activePerson==="Cauã"?"Honda Twister 2008":"Fiat Stilo prata";
+  var personColors={"Vieira":"#D32F2F","Cauã":"#2878C8","Dilo":"#27966F","Vareio":"#8B5CF6"};
+  var general=el("button");general.type="button";general.dataset.view="general";general.style.setProperty("--person-color","#AEB8C2");general.setAttribute("role","tab");general.setAttribute("aria-selected",currentView==="general"?"true":"false");
+  general.appendChild(el("strong",0,"Geral"));general.appendChild(el("span","space-sub","Comparativo do grupo"));
+  general.onclick=function(){currentView="general";render();loadGeneral();};t.appendChild(general);
   PEOPLE.forEach(function(name){
-    var b=el("button");b.type="button";b.dataset.person=name;
-    var personColors={"Vieira":"#D32F2F","Cauã":"#2878C8","Dilo":"#27966F","Vareio":"#8B5CF6"};
-    b.style.setProperty("--person-color",personColors[name]||"#22D3EE");
-    b.setAttribute("role","tab");
-    b.setAttribute("aria-selected",name===activePerson?"true":"false");
-    var title=el("strong",0,name);
-    var sub=el("span","space-sub",name===activePerson?"Espaço aberto":(name==="Vieira"?"Meu espaço":"Somente visualizar"));
-    b.appendChild(title);b.appendChild(sub);
-    b.onclick=function(){if(name===activePerson)return;activePerson=name;tab=name;watchPerson(name);applyTheme()};
+    var b=el("button");b.type="button";b.dataset.person=name;b.style.setProperty("--person-color",personColors[name]||"#22D3EE");
+    b.setAttribute("role","tab");b.setAttribute("aria-selected",currentView==="person"&&name===activePerson?"true":"false");
+    b.appendChild(el("strong",0,name));b.appendChild(el("span","space-sub",name===myPerson?"Meu espaço":"Espaço do integrante"));
+    b.onclick=function(){currentView="person";if(name===activePerson){render();return;}activePerson=name;tab=name;watchPerson(name);applyTheme();};
     t.appendChild(b);
   });
 }
-function render(){applyTheme();renderTabs();$("ml").textContent=mLabel(sel);$("mine").hidden=false;$("oth").hidden=true;renderMine();var ro=activePerson!==myPerson;document.querySelectorAll("#mine input,#mine select,#mine textarea,#mine button").forEach(function(x){x.disabled=ro});if(ro){status("Somente visualização · espaço de "+activePerson)}else{status("Seu espaço · edição liberada")}}
+function render(){
+  applyTheme();renderTabs();$("ml").textContent=mLabel(sel);
+  var panel=$("generalPanel");
+  if(currentView==="general"){$("mine").hidden=true;$("oth").hidden=true;panel.hidden=false;loadGeneral();return;}
+  panel.hidden=true;$("mine").hidden=false;$("oth").hidden=true;renderMine();
+  var ro=activePerson!==myPerson;
+  document.querySelectorAll("#mine input,#mine select,#mine textarea,#mine button").forEach(function(x){x.disabled=ro;});
+  status(ro?"Somente visualização · espaço de "+activePerson:"Seu espaço · edição liberada");
+}
+function loadGeneral(){
+  if(!$("generalPanel")||$("generalPanel").hidden||!currentUser||!db)return;
+  $("generalStatus").textContent="Atualizando dados do grupo...";
+  var requests=PEOPLE.map(function(name){
+    return db.ref("spaces/"+name).once("value").then(function(snap){
+      return {name:name,data:snap.val()||{}};
+    });
+  });
+  Promise.all(requests).then(function(results){
+    if(currentView==="general")renderGeneral(results);
+  }).catch(function(err){
+    $("generalStatus").textContent="Não foi possível carregar o comparativo. Verifique as permissões de leitura do Firebase. ("+err.message+")";
+  });
+}
+function renderGeneral(results){
+  var palette={"Vieira":"#D32F2F","Cauã":"#2878C8","Dilo":"#27966F","Vareio":"#8B5CF6"};
+  var rows=results.map(function(item){
+    var raw=item.data.tx||[];
+    var txs=Array.isArray(raw)?raw:(typeof raw==="object"?Object.keys(raw).map(function(k){return raw[k];}):[]);
+    txs=txs.filter(function(x){return x&&x.date&&String(x.date).slice(0,7)===sel;});
+    var income=txs.filter(function(x){return x.type==="e";}).reduce(function(a,x){return a+(Number(x.val)||0);},0);
+    var spent=txs.filter(function(x){return x.type==="g";}).reduce(function(a,x){return a+(Number(x.val)||0);},0);
+    return {name:item.name,income:income,spent:spent,balance:income-spent,color:palette[item.name]||"#AEB8C2"};
+  });
+  var totalSpent=rows.reduce(function(a,x){return a+x.spent;},0);
+  var totalIncome=rows.reduce(function(a,x){return a+x.income;},0);
+  $("generalIncome").textContent=brl.format(totalIncome);
+  $("generalSpent").textContent=brl.format(totalSpent);
+  $("generalBalance").textContent=brl.format(totalIncome-totalSpent);
+  var ranked=rows.slice().sort(function(a,b){return b.spent-a.spent;});
+  var best=rows.slice().sort(function(a,b){return b.balance-a.balance;})[0];
+  $("generalTopSpent").textContent=ranked[0]&&ranked[0].spent>0?ranked[0].name+" · "+brl.format(ranked[0].spent):"Ainda sem gastos";
+  $("generalBestSaver").textContent=best&&best.balance>0?best.name+" · "+brl.format(best.balance):"Nenhum saldo positivo";
+  var chart=$("generalPie"),legend=$("generalLegend");chart.textContent="";legend.textContent="";
+  var segments=[],cursor=0;
+  rows.forEach(function(x){
+    var pct=totalSpent?x.spent/totalSpent*100:0;
+    if(pct>0){segments.push(x.color+" "+cursor.toFixed(2)+"% "+(cursor+pct).toFixed(2)+"%");cursor+=pct;}
+    var line=el("div","general-legend-row"),dot=el("i","dot");dot.style.background=x.color;
+    line.appendChild(dot);line.appendChild(el("span","general-person",x.name));
+    line.appendChild(el("strong","general-amount",brl.format(x.spent)));
+    line.appendChild(el("small","general-percent",totalSpent?(pct.toFixed(1).replace(".",",")+"%"):"0%"));
+    legend.appendChild(line);
+  });
+  chart.style.background=totalSpent?"conic-gradient("+segments.join(",")+")":"#303943";
+  var ranking=$("generalRanking");ranking.textContent="";
+  ranked.forEach(function(x,i){
+    var line=el("div","general-rank"),name=el("div","general-rank-name");
+    name.appendChild(el("b",0,(i+1)+". "+x.name));
+    name.appendChild(el("small",0,"Saldo: "+brl.format(x.balance)));
+    var amount=el("strong",0,brl.format(x.spent));amount.style.color=x.color;
+    line.appendChild(name);line.appendChild(amount);ranking.appendChild(line);
+  });
+  $("generalStatus").textContent="Dados do grupo · "+mLabel(sel)+" · saldo calculado como entradas menos despesas.";
+}
 function showLogin(message){
   $("loginScreen").hidden=false;$("appShell").hidden=true;
   $("loginError").textContent=message||"";
