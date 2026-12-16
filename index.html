@@ -5,6 +5,14 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="dark">
 <meta name="theme-color" content="#0A0A0B">
+<link rel="manifest" href="./manifest.webmanifest">
+<link rel="icon" type="image/svg+xml" href="./icon.svg">
+<link rel="apple-touch-icon" href="./icon.svg">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Finanças">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="application-name" content="Minhas finanças">
 <title>Gastos</title>
 <meta name="claude:search" content="App de finanças em grupo para celular, em preto, vermelho e cinza. Cada pessoa lança os próprios gastos e entradas, cria contas e vê a sobra do mês; abas mostram os gastos de cada amigo e um resumo de quem gastou quanto. Tem a ilustração de um Fiat Stilo 2004 cinza no topo.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -570,5 +578,17 @@ if(firebaseReady){
 }
 
 </script>
+
+<script>
+/* Instalação PWA: o app-shell pode abrir offline, mas lançamentos e login exigem internet para sincronizar com o Firebase. */
+if ("serviceWorker" in navigator && location.protocol === "https:") {
+  window.addEventListener("load", function () {
+    navigator.serviceWorker.register("./sw.js").catch(function (err) {
+      console.warn("Não foi possível preparar o modo instalável:", err);
+    });
+  });
+}
+</script>
+
 </body>
 </html>
