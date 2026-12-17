@@ -28,6 +28,14 @@ jobs:
                   os.makedirs(os.path.dirname(target) or ".", exist_ok=True)
                   with open(target, "wb") as f: f.write(z.read(info))
           PY
+          cp .claude-review/statement-importer.js ./statement-importer.js
+          cp .claude-review/statement-import-ui.js ./statement-import-ui.js
+          cp .claude-review/aplicar_patch.py ./aplicar_patch.py
+          mkdir -p tests
+          cp .claude-review/tests/importer.test.js ./tests/importer.test.js
+          node tests/importer.test.js
+          python3 aplicar_patch.py
+          node tests/importer.test.js
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add .claude-review
