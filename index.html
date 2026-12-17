@@ -396,6 +396,7 @@ body{
 }
 .login-brand span{color:#cbd2d9!important;text-shadow:none!important}
 
+.goal-card{grid-column:1/-1!important}.goal-track{height:10px;background:#29323b;border:1px solid #35414d;border-radius:99px;overflow:hidden;margin:18px 0 9px}.goal-track i{display:block;width:0;height:100%;background:var(--accent);border-radius:99px;transition:width .25s}.goal-line{display:flex;justify-content:space-between;gap:12px;font-size:.88rem}.goal-line span{color:var(--muted)}
 </style>
 </head>
 <body>
@@ -431,6 +432,16 @@ body{
   </div>
 </section>
 
+<section class="card goal-card" id="goalCard">
+  <h2>Meta financeira do mês</h2>
+  <p class="form-help">Defina uma meta de saldo positivo e acompanhe seu progresso.</p>
+  <label for="goalName">Nome da meta</label><input id="goalName" maxlength="45" placeholder="Ex.: Guardar para a moto">
+  <label for="goalTarget">Quanto quer guardar? (R$)</label><input id="goalTarget" inputmode="decimal" placeholder="Ex.: 500,00" autocomplete="off">
+  <div class="goal-track" aria-label="Progresso da meta"><i id="goalBar"></i></div>
+  <div class="goal-line"><b id="goalProgress">R$ 0,00 de R$ 0,00</b><span id="goalPercent">0%</span></div>
+  <p class="msg" id="goalMsg" role="status"></p>
+  <button class="go" id="saveGoal">Salvar meta</button>
+</section>
 <section class="card">
   <h2>Novo lançamento</h2>
   <p class="form-help">Registre rapidamente o que entrou ou saiu.</p>
@@ -624,6 +635,14 @@ function renderMine(){
   while(m<=last&&all.length<36){all.push(m);m=mAdd(m,1)}all=all.slice(-12);
   var mx=Math.max.apply(null,all.map(function(k){return Math.max(tot(k,"e"),tot(k,"g"))}).concat([1]));
   var br=$("br");br.textContent="";
+  // meta mensal salva no mesmo espaço privado do usuário no Firebase
+  var goal=S.settings&&S.settings.goal?S.settings.goal:{name:"Meta do mês",target:0};
+  $("goalName").value=goal.name||"Meta do mês";$("goalTarget").value=goal.target?String(goal.target).replace(".",","):"";
+  var goalTarget=Math.max(0,Number(goal.target)||0),goalSaved=Math.max(0,e-g),goalPct=goalTarget?Math.min(100,Math.round(goalSaved/goalTarget*100)):0;
+  $("goalProgress").textContent=brl.format(goalSaved)+" de "+brl.format(goalTarget);
+  $("goalPercent").textContent=goalTarget?goalPct+"%":"Defina o valor";
+  $("goalBar").style.width=goalPct+"%";
+  $("goalMsg").textContent=goalTarget&&goalSaved>=goalTarget?"Meta atingida neste mês!":goalTarget?"Faltam "+brl.format(Math.max(0,goalTarget-goalSaved)):"";
   all.forEach(function(k){
     var b=el("button","col");b.setAttribute("aria-pressed",k===sel?"true":"false");b.setAttribute("aria-label",mLabel(k));
     var p=el("div","pair"),i1=el("i"),i2=el("i");i1.style.background="var(--g2)";i2.style.background="var(--red)";
@@ -633,6 +652,14 @@ function renderMine(){
 }
 function setKind(k){kind=k;$("tg").setAttribute("aria-pressed",k==="g");$("te").setAttribute("aria-pressed",k==="e");$("fc").disabled=k==="e"}
 $("tg").onclick=function(){setKind("g")};$("te").onclick=function(){setKind("e")};
+$("saveGoal").onclick=function(){
+  if(!currentUser||activePerson!==myPerson){$("goalMsg").textContent="Entre no seu próprio espaço para editar sua meta.";return}
+  var target=num($("goalTarget").value),name=$("goalName").value.trim()||"Meta do mês";
+  if(target===null||target<=0){$("goalMsg").textContent="Informe um valor de meta maior que zero.";return}
+  if(!S.settings)S.settings={};S.settings.goal={name:name.slice(0,45),target:target};
+  save();render();$("goalMsg").textContent="Meta salva e sincronizando.";
+};
+
 CATS.forEach(function(c){var o=el("option",0,c);o.value=c;$("fc").appendChild(o)});
 $("fd").value=now.getFullYear()+"-"+String(now.getMonth()+1).padStart(2,"0")+"-"+String(now.getDate()).padStart(2,"0");
 $("pv").onclick=function(){sel=mAdd(sel,-1);render()};$("nx").onclick=function(){sel=mAdd(sel,1);render()};
