@@ -442,6 +442,16 @@ body{
   <p class="msg" id="goalMsg" role="status"></p>
   <button class="go" id="saveGoal">Salvar meta</button>
 </section>
+<section class="card" id="budgetCard">
+  <h2>Limite de gastos do mês</h2>
+  <p class="form-help">Defina quanto pode gastar no mês selecionado. O acompanhamento usa apenas as despesas registradas.</p>
+  <label for="budgetTarget">Seu limite (R$)</label>
+  <input id="budgetTarget" inputmode="decimal" placeholder="Ex.: 1200,00" autocomplete="off">
+  <div class="goal-track" aria-label="Uso do limite mensal"><i id="budgetBar"></i></div>
+  <div class="goal-line"><b id="budgetProgress">R$ 0,00</b><span id="budgetPercent"></span></div>
+  <p class="msg" id="budgetMsg" role="status"></p>
+  <button class="go" id="saveBudget">Salvar limite</button>
+</section>
 <section class="card">
   <h2>Novo lançamento</h2>
   <p class="form-help">Registre rapidamente o que entrou ou saiu.</p>
@@ -486,6 +496,11 @@ body{
 <details class="card details-card">
   <summary>Relatórios e gráficos</summary>\n  <button type="button" class="go" id="exportCsv" style="margin:0 16px 14px;width:calc(100% - 32px)">Exportar lançamentos para CSV</button>
   <div class="details-body">
+    <button type="button" class="go" id="exportBackup" style="margin:0 0 10px;width:100%">Baixar backup completo (JSON)</button>
+    <label for="restoreBackupFile">Restaurar backup deste perfil</label>
+    <input id="restoreBackupFile" type="file" accept=".json,application/json">
+    <button type="button" class="go" id="restoreBackup" style="margin:8px 0 18px;width:100%;background:#303943;color:#f1f4f7">Restaurar backup selecionado</button>
+    <p class="msg" id="backupMsg" role="status"></p>
     <h2>Gastos por categoria</h2><div id="cg"></div>
     <h2 style="margin-top:18px">Comparação mês a mês</h2><div class="bars" id="br"></div>
     <p class="sub"><i class="dot" style="background:var(--g2)"></i>Entrou <i class="dot" style="background:var(--red);margin-left:12px"></i>Saiu</p>
@@ -675,6 +690,15 @@ function renderMine(){
   $("goalPercent").textContent=goalTarget?goalPct+"%":"Defina o valor";
   $("goalBar").style.width=goalPct+"%";
   $("goalMsg").textContent=goalTarget&&goalSaved>=goalTarget?"Meta atingida neste mês!":goalTarget?"Faltam "+brl.format(Math.max(0,goalTarget-goalSaved)):"";
+  // Limite mensal de despesas, independente da meta de saldo.
+  var budget=S.settings&&Number(S.settings.monthlyBudget)>0?Number(S.settings.monthlyBudget):0;
+  var budgetPct=budget?Math.min(100,Math.round(g/budget*100)):0;
+  $("budgetTarget").value=budget?String(budget).replace(".",","):"";
+  $("budgetProgress").textContent=budget?brl.format(g)+" de "+brl.format(budget):"Defina um limite mensal";
+  $("budgetPercent").textContent=budget?budgetPct+"% utilizado":"";
+  $("budgetBar").style.width=budgetPct+"%";
+  $("budgetMsg").textContent=budget?(g>budget?"Limite ultrapassado em "+brl.format(g-budget):"Restam "+brl.format(budget-g)):"";
+  $("budgetBar").style.background=budget&&g>budget?"#E06B72":"var(--accent)";
   all.forEach(function(k){
     var b=el("button","col");b.setAttribute("aria-pressed",k===sel?"true":"false");b.setAttribute("aria-label",mLabel(k));
     var p=el("div","pair"),i1=el("i"),i2=el("i");i1.style.background="var(--g2)";i2.style.background="var(--red)";
@@ -726,6 +750,46 @@ $("saveGoal").onclick=function(){
   if(target===null||target<=0){$("goalMsg").textContent="Informe um valor de meta maior que zero.";return}
   if(!S.settings)S.settings={};S.settings.goal={name:name.slice(0,45),target:target};
   save();render();$("goalMsg").textContent="Meta salva e sincronizando.";
+};
+$("saveBudget").onclick=function(){
+  if(!currentUser||activePerson!==myPerson){$("budgetMsg").textContent="Entre no seu próprio espaço para editar o limite.";return}
+  var target=num($("budgetTarget").value);
+  if(target===null||target<=0){$("budgetMsg").textContent="Informe um limite maior que zero.";return}
+  if(!S.settings)S.settings={};S.settings.monthlyBudget=target;
+  save();render();$("budgetMsg").textContent="Limite mensal salvo.";
+};
+function downloadBlob(content,type,name){
+  var blob=new Blob([content],{type:type}),url=URL.createObjectURL(blob),a=document.createElement("a");
+  a.href=url;a.download=name;document.body.appendChild(a);a.click();a.remove();
+  setTimeout(function(){URL.revokeObjectURL(url)},1000);
+}
+$("exportBackup").onclick=function(){
+  if(!currentUser||activePerson!==myPerson){$("backupMsg").textContent="Entre no seu próprio espaço para criar o backup.";return}
+  var backup={app:"US GURI FINANÇAS",version:1,person:myPerson,exportedAt:new Date().toISOString(),data:S};
+  downloadBlob(JSON.stringify(backup,null,2),"application/json;charset=utf-8","guri-financas-backup-"+myPerson.toLowerCase()+".json");
+  $("backupMsg").textContent="Backup completo baixado para este aparelho. Guarde o arquivo em local seguro.";
+};
+$("restoreBackup").onclick=function(){
+  if(!currentUser||activePerson!==myPerson){$("backupMsg").textContent="Entre no seu próprio espaço para restaurar.";return}
+  var file=$("restoreBackupFile").files&&$("restoreBackupFile").files[0];
+  if(!file){$("backupMsg").textContent="Selecione um arquivo JSON de backup.";return}
+  if(file.size>10*1024*1024){$("backupMsg").textContent="O arquivo excede o limite de 10 MB.";return}
+  var reader=new FileReader();
+  reader.onload=function(){
+    try{
+      var backup=JSON.parse(String(reader.result||""));
+      if(!backup||backup.app!=="US GURI FINANÇAS"||backup.version!==1||backup.person!==myPerson||!backup.data||!Array.isArray(backup.data.tx)||!Array.isArray(backup.data.accounts)){
+        throw new Error("Este backup não pertence ao seu perfil ou está em formato inválido.");
+      }
+      var valid=backup.data.tx.every(function(x){return x&&typeof x.date==="string"&&typeof x.desc==="string"&&(x.type==="e"||x.type==="g")&&isFinite(Number(x.val))&&Number(x.val)>0});
+      if(!valid)throw new Error("O arquivo contém lançamentos inválidos.");
+      if(!confirm("Isso substituirá os dados atuais do seu perfil pelos dados do backup. Faça um backup atual antes de continuar. Deseja restaurar?"))return;
+      S=backup.data;if(!S.settings)S.settings={};
+      save();render();$("backupMsg").textContent="Backup restaurado e enviado para sincronização.";
+    }catch(err){$("backupMsg").textContent=err.message||"Não foi possível ler o backup."}
+  };
+  reader.onerror=function(){$("backupMsg").textContent="Falha ao ler o arquivo selecionado."};
+  reader.readAsText(file);
 };
 
 CATS.forEach(function(c){var o=el("option",0,c);o.value=c;$("fc").appendChild(o)});
