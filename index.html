@@ -437,7 +437,7 @@ function watchPerson(name){
     var data=snapshot.val();
     S=data&&Array.isArray(data.tx)&&Array.isArray(data.accounts)?data:seed();
     if(!S.settings)S.settings={};
-    var defaultColors={"Vieira":"#D32F2F","Cauã":"#2878C8","Dilo":"#E0B323","Vareio":"#8B5CF6"};
+    var defaultColors={"Vieira":"#D32F2F","Cauã":"#2878C8","Dilo":"#16A34A","Vareio":"#8B5CF6"};
     if(!S.settings.color)S.settings.color=defaultColors[name]||"#D32F2F";
     $("profileColor").value=S.settings.color;
     synced=true;render();
