@@ -55,11 +55,11 @@
   function showPreview(parsed, fileName) {
     current = { parsed: parsed, file: fileName };
     var rows = parsed.rows;
-    rows.forEach(function (r) { r.on = !r.duplicate && !r.internal && r.type !== "?"; });
+    rows.forEach(function (r) { r.on = !r.duplicate && !r.internal && r.type !== "?" && !(r.type === "g" && Number(r.amount) >= 1000); if (r.type === "g" && Number(r.amount) >= 1000) { r.review = true; r.note = "Valor alto: confira se o leitor não capturou o saldo/total do extrato."; } });
     host.hidden = false; host.textContent = "";
     host.appendChild(h("h3", 0, "Prévia da importação" + (parsed.bank.name ? " · " + parsed.bank.name : "") + " · " + parsed.format));
     var sum = h("div", "gi-sum"); host.appendChild(sum);
-    parsed.warnings.forEach(function (w) { host.appendChild(h("div", "gi-warn", "• " + w)); });
+    parsed.warnings.forEach(function (w) { host.appendChild(h("div", "gi-warn", "• " + w)); });\n    if (rows.some(function (r) { return r.type === "g" && Number(r.amount) >= 1000; })) host.appendChild(h("div", "gi-warn", "⚠️ Valores de gasto acima de R$ 1.000 foram desmarcados automaticamente para evitar importar saldo/total confundido com compra. Confira cada valor alto antes de marcar."));
     if (parsed.rejected.length) {
       var det = h("details"); det.appendChild(h("summary", 0, parsed.rejected.length + " linha(s) recusada(s) — ver motivos"));
       parsed.rejected.slice(0, 50).forEach(function (r) { det.appendChild(h("div", "gi-warn", "Linha " + r.line + ": " + r.reason + (r.text ? " (" + r.text + ")" : ""))); });
