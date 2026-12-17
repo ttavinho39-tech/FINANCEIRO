@@ -1,0 +1,34 @@
+name: Temporary ZIP inspection
+on: push
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - name: Inspect archive without executing contents
+        run: |
+          python - <<'PY'
+          import zipfile, io, os
+          outer = "files (1).zip"
+          def inspect(data, label, depth=0):
+              if depth > 3:
+                  print("MAX NESTING:", label); return
+              try:
+                  z = zipfile.ZipFile(io.BytesIO(data))
+              except Exception as e:
+                  print("NOT ZIP:", label, repr(e)); return
+              for info in z.infolist():
+                  if info.is_dir(): continue
+                  print("\\n===== FILE:", label + "!" + info.filename, "SIZE:", info.file_size, "=====")
+                  raw = z.read(info)
+                  if info.filename.lower().endswith(".zip"):
+                      inspect(raw, label + "!" + info.filename, depth+1)
+                  elif info.file_size <= 180000 and (info.filename.lower().endswith((".md",".txt",".js",".html",".json",".css",".yml",".yaml",".xml",".csv")) or "/" not in info.filename):
+                      try: print(raw.decode("utf-8"))
+                      except UnicodeDecodeError: print("[binary file]")
+                  else:
+                      print("[omitted: binary or large file]")
+          with open(outer, "rb") as f: inspect(f.read(), outer)
+          PY
