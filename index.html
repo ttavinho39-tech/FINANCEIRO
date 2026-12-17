@@ -397,6 +397,25 @@ body{
 .login-brand span{color:#cbd2d9!important;text-shadow:none!important}
 
 .goal-card{grid-column:1/-1!important}.goal-track{height:10px;background:#29323b;border:1px solid #35414d;border-radius:99px;overflow:hidden;margin:18px 0 9px}.goal-track i{display:block;width:0;height:100%;background:var(--accent);border-radius:99px;transition:width .25s}.goal-line{display:flex;justify-content:space-between;gap:12px;font-size:.88rem}.goal-line span{color:var(--muted)}
+
+/* Central de avisos locais — sem backend pago */
+.notification-toggle{background:#1b2229;border:1px solid #39434e;color:#e8edf2;border-radius:10px;padding:7px 10px;min-height:36px;font-size:.8rem;font-weight:700;white-space:nowrap}
+.notification-count{display:inline-grid;place-items:center;min-width:19px;height:19px;margin-left:5px;padding:0 5px;border-radius:99px;background:#8b5cf6;color:white;font-size:.68rem}
+.notification-panel{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:14px;margin:0 0 14px}
+.notification-head{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:10px}
+.notification-head h2{margin:0;font-size:1rem}
+.notification-actions{display:flex;gap:7px;flex-wrap:wrap}
+.notification-actions button,.notification-item button{background:var(--raised);border:1px solid var(--line);border-radius:8px;padding:7px 9px;font-size:.75rem}
+.notification-help{font-size:.78rem;color:var(--muted);margin:6px 0 10px}
+.notification-list{display:grid;gap:8px}
+.notification-item{display:flex;align-items:flex-start;gap:9px;padding:10px;border:1px solid var(--line);border-radius:10px;background:var(--raised)}
+.notification-item.unread{border-left:3px solid #8b5cf6}
+.notification-item-main{min-width:0;flex:1}
+.notification-item-main strong{display:block;font-size:.86rem}
+.notification-item-main p{margin:3px 0;font-size:.8rem;color:var(--muted);overflow-wrap:anywhere}
+.notification-item-main small{font-size:.7rem;color:var(--muted)}
+.notification-empty{font-size:.82rem;color:var(--muted);text-align:center;padding:14px 5px}
+.activity-highlight{outline:2px solid #8b5cf6!important;background:#29233c!important;scroll-margin-top:18px}
 </style>
 </head>
 <body>
@@ -416,12 +435,17 @@ body{
 <main id="appShell" hidden>
 <header class="top">
   <div class="brand-lockup"><h1>US GURI <span>FINANÇAS</span></h1><p class="sub" id="st">Seu dinheiro. Sua visão. Seu controle.</p></div>
-  <div class="top-actions"><button id="logout" type="button">Sair</button></div>
+  <div class="top-actions"><button class="notification-toggle" id="notificationToggle" type="button" aria-expanded="false" aria-controls="notificationPanel">Avisos <span class="notification-count" id="notificationCount" hidden>0</span></button><button id="logout" type="button">Sair</button></div>
 </header>
 
 <div class="nav"><button id="pv" aria-label="Mês anterior">‹</button><b id="ml"></b><button id="nx" aria-label="Próximo mês">›</button></div>
 
 <div class="tabs" id="tb" role="tablist"></div>
+<section class="notification-panel" id="notificationPanel" hidden aria-label="Central de notificações">
+  <div class="notification-head"><h2>Notificações</h2><div class="notification-actions"><button id="enableBrowserAlerts" type="button">Ativar avisos do celular</button><button id="markNotificationsRead" type="button">Marcar como lidas</button><button id="clearNotifications" type="button">Limpar</button></div></div>
+  <p class="notification-help" id="notificationHelp">Avisos de novos lançamentos dos outros integrantes enquanto esta dashboard estiver aberta. O histórico fica salvo somente neste aparelho.</p>
+  <div class="notification-list" id="notificationList"><p class="notification-empty">Nenhuma notificação por enquanto.</p></div>
+</section>
 <div id="mine">
 <section class="hero" aria-live="polite">
   <div class="lbl" id="hl"></div><div class="big" id="hv"></div>
@@ -568,6 +592,7 @@ function watchPerson(name){
     var defaultColors={"Vieira":"#D32F2F","Cauã":"#2878C8","Dilo":"#16A34A","Vareio":"#8B5CF6"};
     if(!S.settings.color)S.settings.color=defaultColors[name]||"#D32F2F";
     synced=true;render();
+    highlightPendingActivity(name);
     status(name===myPerson?"Sua área · sincronizada":"Visualizando · somente leitura");
   },function(err){status("Erro ao carregar dados: "+err.message)});
 }
@@ -646,7 +671,7 @@ function renderMine(){
   var list=S.tx.filter(function(x){return x.date.slice(0,7)===sel}).sort(function(a,b){return a.date<b.date?1:-1});
   if(!list.length)ex.appendChild(el("p","empty","Nenhum lançamento neste mês. Use o formulário acima."));
   list.forEach(function(x){
-    var r=el("div","row"),l=el("div"),d=x.date.split("-");
+    var r=el("div","row"),l=el("div"),d=x.date.split("-");r.dataset.txId=String(x.id);
     l.appendChild(el("div",0,x.desc));l.appendChild(el("small",0,d[2]+"/"+d[1]+" · "+x.cat));
     var v=el("span","v",(x.type==="e"?"+ ":"− ")+brl.format(x.val));v.style.color=x.type==="e"?"var(--g1)":"var(--redtx)";
     r.appendChild(l);r.appendChild(v);
@@ -895,6 +920,140 @@ function renderGeneral(results){
   });
   $("generalStatus").textContent="Dados do grupo · "+mLabel(sel)+" · saldo calculado como entradas menos despesas.";
 }
+
+/* Notificações locais: observam novos lançamentos dos outros espaços enquanto a sessão está aberta. */
+var activityWatchers=[];
+var activityNotifications=[];
+var activitySeen={};
+var pendingActivityTarget=null;
+var activityStorageKey="";
+function activitySave(){
+  if(!activityStorageKey)return;
+  try{localStorage.setItem(activityStorageKey,JSON.stringify({items:activityNotifications.slice(0,60),seen:activitySeen}));}catch(e){}
+}
+function activityLoad(){
+  activityStorageKey="guri-activity-v1-"+(currentUser&&currentUser.uid||"guest");
+  try{
+    var saved=JSON.parse(localStorage.getItem(activityStorageKey)||"{}");
+    activityNotifications=Array.isArray(saved.items)?saved.items:[];
+    activitySeen=saved.seen&&typeof saved.seen==="object"?saved.seen:{};
+  }catch(e){activityNotifications=[];activitySeen={};}
+  renderActivityNotifications();
+}
+function stopActivityWatchers(){
+  activityWatchers.forEach(function(w){w.ref.off("value",w.handler);});
+  activityWatchers=[];
+}
+function activityArray(value){
+  if(Array.isArray(value))return value.filter(Boolean);
+  if(value&&typeof value==="object")return Object.keys(value).map(function(k){return value[k]}).filter(Boolean);
+  return [];
+}
+function browserActivityAlert(item){
+  if(!currentUser||localStorage.getItem("guri-browser-alerts-"+currentUser.uid)!=="1")return;
+  if(!("Notification" in window)||Notification.permission!=="granted"||!("serviceWorker" in navigator))return;
+  navigator.serviceWorker.ready.then(function(reg){
+    if(!reg||!reg.showNotification)return;
+    return reg.showNotification(item.title,{body:item.body,icon:"./icon.svg",badge:"./icon.svg",tag:"guri-"+item.key,data:{person:item.person,txId:item.txId},renotify:false});
+  }).catch(function(){});
+}
+function receiveActivity(person,item){
+  if(!item||!item.id)return;
+  var key=person+":"+String(item.id);
+  if(activitySeen[key])return;
+  activitySeen[key]=true;
+  var expense=item.type==="g"||item.type==="saida";
+  var title=person+(expense?" adicionou um gasto":" adicionou uma entrada");
+  var details=[item.desc||"Novo lançamento",item.val!==undefined?brl.format(Number(item.val)||0):"",item.cat||""].filter(Boolean).join(" · ");
+  var record={key:key,person:person,txId:String(item.id),title:title,body:details,createdAt:Date.now(),read:false};
+  activityNotifications.unshift(record);
+  activityNotifications=activityNotifications.slice(0,60);
+  activitySave();
+  renderActivityNotifications();
+  browserActivityAlert(record);
+}
+function startActivityWatchers(){
+  stopActivityWatchers();
+  if(!currentUser||!db)return;
+  activityLoad();
+  PEOPLE.filter(function(person){return person!==myPerson}).forEach(function(person){
+    var ref=db.ref("spaces/"+person+"/tx");
+    var initialized=false;
+    var handler=function(snapshot){
+      var entries=activityArray(snapshot.val());
+      if(!initialized){
+        entries.forEach(function(item){if(item&&item.id)activitySeen[person+":"+String(item.id)]=true;});
+        initialized=true;activitySave();return;
+      }
+      entries.forEach(function(item){if(item&&item.id)receiveActivity(person,item);});
+    };
+    ref.on("value",handler,function(err){console.warn("Não foi possível acompanhar avisos de "+person+":",err&&err.message);});
+    activityWatchers.push({ref:ref,handler:handler});
+  });
+}
+function renderActivityNotifications(){
+  var list=$("notificationList"),count=$("notificationCount");
+  if(!list||!count)return;
+  list.textContent="";
+  var unread=activityNotifications.filter(function(item){return !item.read}).length;
+  count.textContent=unread>99?"99+":String(unread);
+  count.hidden=unread===0;
+  if(!activityNotifications.length){list.appendChild(el("p","notification-empty","Nenhuma notificação por enquanto."));return;}
+  activityNotifications.forEach(function(item){
+    var row=el("article","notification-item"+(item.read?"":" unread"));
+    var main=el("div","notification-item-main");
+    main.appendChild(el("strong",0,item.title));
+    main.appendChild(el("p",0,item.body));
+    main.appendChild(el("small",0,new Date(item.createdAt).toLocaleString("pt-BR")));
+    var open=el("button",0,"Ver lançamento");
+    open.type="button";open.onclick=function(){openActivityNotification(item.key);};
+    row.appendChild(main);row.appendChild(open);list.appendChild(row);
+  });
+}
+function openActivityNotification(key){
+  var item=activityNotifications.find(function(x){return x.key===key});
+  if(!item)return;
+  item.read=true;activitySave();renderActivityNotifications();
+  $("notificationPanel").hidden=true;
+  $("notificationToggle").setAttribute("aria-expanded","false");
+  pendingActivityTarget={person:item.person,txId:item.txId};
+  currentView="person";activePerson=item.person;tab=item.person;
+  watchPerson(item.person);applyTheme();
+}
+function highlightPendingActivity(name){
+  if(!pendingActivityTarget||pendingActivityTarget.person!==name)return;
+  var target=pendingActivityTarget;
+  window.setTimeout(function(){
+    var rows=document.querySelectorAll("#ex [data-tx-id]");
+    rows.forEach(function(row){if(row.dataset.txId===target.txId){row.classList.add("activity-highlight");row.scrollIntoView({behavior:"smooth",block:"center"});}});
+    pendingActivityTarget=null;
+  },120);
+}
+$("notificationToggle").addEventListener("click",function(){
+  var panel=$("notificationPanel"),opening=panel.hidden;
+  panel.hidden=!opening;$("notificationToggle").setAttribute("aria-expanded",opening?"true":"false");
+});
+$("markNotificationsRead").addEventListener("click",function(){
+  activityNotifications.forEach(function(item){item.read=true;});activitySave();renderActivityNotifications();
+});
+$("clearNotifications").addEventListener("click",function(){
+  activityNotifications=[];activitySave();renderActivityNotifications();
+});
+$("enableBrowserAlerts").addEventListener("click",function(){
+  var help=$("notificationHelp");
+  if(!("Notification" in window)){help.textContent="Este navegador não oferece avisos do sistema. A central dentro da dashboard continua funcionando.";return;}
+  if(!window.isSecureContext){help.textContent="Abra a dashboard pelo endereço HTTPS para ativar os avisos do aparelho.";return;}
+  Notification.requestPermission().then(function(permission){
+    if(permission==="granted"){
+      localStorage.setItem("guri-browser-alerts-"+currentUser.uid,"1");
+      help.textContent="Avisos do aparelho ativados. Você receberá alertas de novos lançamentos enquanto a dashboard estiver aberta.";
+    }else{
+      localStorage.removeItem("guri-browser-alerts-"+currentUser.uid);
+      help.textContent="Permissão não concedida. Você ainda pode acompanhar os avisos pela central dentro da dashboard.";
+    }
+  }).catch(function(){help.textContent="Não foi possível solicitar a permissão neste navegador.";});
+});
+
 function showLogin(message){
   $("loginScreen").hidden=false;$("appShell").hidden=true;
   $("loginError").textContent=message||"";
@@ -906,7 +1065,13 @@ function startSession(user){
     if(!profile||PEOPLE.indexOf(profile.person)<0){
       return auth.signOut().then(function(){showLogin("Este acesso ainda não foi vinculado a uma pessoa. Peça ao administrador para concluir a configuração.")});
     }
-    myPerson=profile.person;activePerson=myPerson;tab=myPerson;
+    myPerson=profile.person;
+    var activityParams=new URLSearchParams(location.search);
+    var activityPerson=activityParams.get("person");
+    var activityTx=activityParams.get("tx");
+    pendingActivityTarget=PEOPLE.indexOf(activityPerson)>=0&&activityTx?{person:activityPerson,txId:activityTx}:null;
+    activePerson=pendingActivityTarget&&pendingActivityTarget.person!==myPerson?pendingActivityTarget.person:myPerson;tab=activePerson;
+    startActivityWatchers();
     $("loginScreen").hidden=true;$("appShell").hidden=false;
     // Importa dados antigos deste navegador apenas se a área na nuvem ainda estiver vazia.
     db.ref("spaces/"+myPerson).once("value").then(function(cloudSnap){
@@ -1199,9 +1364,9 @@ $("copyPdfText").onclick=async function(){
   }catch(err){msg.textContent=err.message||"Não foi possível extrair o texto do PDF."}
 };
 
-$("logout").onclick=function(){if(liveRef){liveRef.off();liveRef=null;}auth.signOut()};
+$("logout").onclick=function(){stopActivityWatchers();if(liveRef){liveRef.off();liveRef=null;}auth.signOut()};
 if(firebaseReady){
-  auth.onAuthStateChanged(function(user){if(user)startSession(user);else{currentUser=null;myPerson=null;showLogin("")}});
+  auth.onAuthStateChanged(function(user){if(user)startSession(user);else{stopActivityWatchers();currentUser=null;myPerson=null;showLogin("")}});
 }else{
   showLogin("A etapa de configuração do Firebase será concluída quando o projeto for criado.");
 }
