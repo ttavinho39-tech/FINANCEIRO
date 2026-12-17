@@ -784,19 +784,35 @@ function classifyPdfStatementLine(line){
   return "";
 }
 function pdfStatementTransactions(text){
-  var rows=[],lines=String(text||"").split(/\n+/);
-  var dateRe=/\b(\d{2}\/\d{2}\/\d{4}|\d{2}\/\d{2}\/\d{2}|\d{4}-\d{2}-\d{2})\b/;
-  var moneyRe=/(?:R\$\s*)?-?\d{1,3}(?:\.\d{3})*,\d{2}|-?\d+,\d{2}/g;
-  lines.forEach(function(line){
-    line=line.replace(/\s+/g," ").trim();
-    var dm=line.match(dateRe),matches=line.match(moneyRe);
-    if(!dm||!matches||/saldo anterior|saldo do dia|saldo disponível|saldo disponivel|saldo final|limite disponível|limite disponivel/i.test(line))return;
-    var date=parseStatementDate(dm[1]),raw=matches[matches.length-1].replace(/R\$\s*/g,"").replace(/\./g,"").replace(",",".");
-    var amount=Math.abs(parseFloat(raw)),type=classifyPdfStatementLine(line);
-    if(!date||!isFinite(amount)||amount===0||!type)return;
-    var desc=line.replace(dm[1],"").replace(matches[matches.length-1],"").replace(/\b[CD]\s*$/i,"").replace(/\s+/g," ").trim();
+  var rows=[],lines=String(text||"").split(/\n+/),blocks=[],current=null;
+  var dateRe=/^\s*(\d{2}-\d{2}-\d{4}|\d{2}\/\d{2}\/\d{4}|\d{2}\/\d{2}\/\d{2}|\d{4}-\d{2}-\d{2})\b/;
+  lines.forEach(function(raw){
+    var line=String(raw||"").replace(/\s+/g," ").trim();
+    if(!line||/^\d+\/\d+$/i.test(line)||/^(data\s+descri|data\s+data\s+descri|id da opera|valor\s+saldo)/i.test(line))return;
+    var dm=line.match(dateRe);
+    if(dm){if(current)blocks.push(current);current={date:dm[1],parts:[line.slice(dm[0].length).trim()]};}
+    else if(current)current.parts.push(line);
+  });
+  if(current)blocks.push(current);
+  var moneyRe=/-?\s*R\$\s*-?\s*\d{1,3}(?:\.\d{3})*,\d{2}|-?\d{1,3}(?:\.\d{3})*,\d{2}/g;
+  blocks.forEach(function(block){
+    var joined=block.parts.join(" ").replace(/\s+/g," ").trim();
+    if(!joined)return;
+    var matches=joined.match(moneyRe)||[];
+    if(!matches.length)return;
+    // Extrato do Mercado Pago apresenta valor da movimentação e saldo após a operação.
+    var rawAmount=matches.length>1?matches[matches.length-2]:matches[0];
+    var normalized=rawAmount.replace(/R\$|\s/g,"").replace(/\./g,"").replace(",",".");
+    var signed=parseFloat(normalized);
+    if(!isFinite(signed)||signed===0)return;
+    var desc=joined.replace(moneyRe," ").replace(/\b\d{10,16}\b/g," ").replace(/\s+/g," ").trim();
+    desc=desc.replace(/^(?:data\s+descri[cç][aã]o\s+)?/i,"").trim();
+    // Movimentações entre conta e cofrinho são transferências internas, não receitas/despesas.
+    if(/cofrinho da virada|dinheiro reservado|dinheiro retirado/i.test(desc))return;
     if(!desc||desc.length<2)desc="Movimentação bancária";
-    rows.push({date:date,desc:desc.slice(0,100),amount:amount,type:type});
+    var date=parseStatementDate(block.date);
+    if(!date)return;
+    rows.push({date:date,desc:desc.slice(0,100),amount:Math.abs(signed),type:signed>0?"e":"g"});
   });
   return rows;
 }
