@@ -1,5 +1,5 @@
-const CACHE_NAME = "minhas-financas-shell-v12";
-const APP_SHELL = ["./", "./index.html", "./manifest.webmanifest", "./icon.svg"];
+const CACHE_NAME = "minhas-financas-shell-v13";
+const APP_SHELL = ["./", "./index.html", "./manifest.webmanifest", "./icon.svg", "./statement-importer.js", "./statement-import-ui.js"];
 
 self.addEventListener("install", (event) => {
   event.waitUntil(

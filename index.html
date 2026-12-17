@@ -735,7 +735,7 @@ $("exportCsv").onclick=function(){
   var blob=new Blob([csv],{type:"text/csv;charset=utf-8;"}),url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download="guri-financas-lancamentos.csv";document.body.appendChild(a);a.click();a.remove();URL.revokeObjectURL(url);status("CSV exportado.");
 };
 function smartCategory(description){
-  var d=String(description||"").toLowerCase().normalize("NFD").replace(/[\\u0300-\\u036f]/g,"");
+  var d=String(description||"").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"");
   if(/mercado|supermerc|padaria|restaurante|lanch|ifood|comida|acougue|hortifruti/.test(d))return "Alimentação";
   if(/uber|99|combust|gasolina|etanol|posto|onibus|transporte|estacion|pedagio|moto|carro/.test(d))return "Transporte";
   if(/aluguel|condominio|agua|energia|luz|internet|telefone|gas\b|casa/.test(d))return "Moradia";
@@ -1219,5 +1219,7 @@ if ("serviceWorker" in navigator && location.protocol === "https:") {
 }
 </script>
 
+<script src="statement-importer.js"></script>
+<script src="statement-import-ui.js"></script>
 </body>
 </html>
