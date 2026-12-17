@@ -85,6 +85,28 @@ test("PDF vazio/escaneado explica o motivo (nunca '0' sem explicação)", () => 
   assert.ok(r.warnings.some(w => /OFX ou CSV/.test(w)));
 });
 
+
+test("Mercado Pago PDF: descrição antes da data não contamina a movimentação anterior", () => {
+  const pdf = [
+    "Mercado Pago",
+    "Pix recebido OTAVIO",
+    "06-11-2026 AUGUSTO DE ANDRADE 187048627585 R$ 1.753,00 R$ 1.753,17",
+    "VIEIRA",
+    "Pagamento de fatura Cartão",
+    "06-11-2026 188117316612 R$ -730,60 R$ 1.022,57",
+    "de crédito"
+  ].join("\n");
+  const r = G.parseStatement(pdf, "mercado-pago.pdf");
+  assert.strictEqual(r.bank.id, "mercado-pago");
+  assert.strictEqual(r.rows.length, 2);
+  assert.strictEqual(r.rows[0].type, "e");
+  assert.ok(near(r.rows[0].amount, 1753));
+  assert.ok(/Pix recebido OTAVIO.*AUGUSTO DE ANDRADE.*VIEIRA/.test(r.rows[0].desc));
+  assert.strictEqual(r.rows[1].type, "g");
+  assert.ok(near(r.rows[1].amount, 730.60));
+  assert.ok(/Pagamento de fatura Cartão/.test(r.rows[1].desc));
+});
+
 console.log("CSV");
 test("Bradesco ; com título antes do cabeçalho e colunas crédito/débito/saldo", () => {
   const csv = "Extrato Conta Corrente\nData;Histórico;Docto.;Crédito (R$);Débito (R$);Saldo (R$)\n05/01/2025;PIX ENVIADO;123;;120,00;880,00\n06/01/2025;SALARIO;124;3.000,00;;3.880,00\nSaldo final;;;;;3.880,00";
