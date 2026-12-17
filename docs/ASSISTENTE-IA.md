@@ -5,7 +5,7 @@
 - Histórico local por usuário e por navegador (não sincronizado entre aparelhos).
 - Conversa geral e opção desmarcada por padrão para incluir um resumo do espaço financeiro do próprio usuário.
 - Chave pessoal do Gemini guardada somente em `sessionStorage`; não é enviada ao Firebase e é descartada ao encerrar a sessão do navegador.
-- Modelo inicial: `gemini-2.5-flash`.
+- Modelo atual: `gemini-3.5-flash-lite` (substitui o antigo `gemini-2.5-flash`, descontinuado em 01/12/2026).
 
 ## Ativação
 1. Abra a dashboard e entre com seu usuário.
