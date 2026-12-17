@@ -60,7 +60,7 @@ input,select{width:100%;background:var(--raised);border:1px solid var(--line);bo
 .row:last-child{border:0}
 .row small{display:block;color:var(--muted);font-size:.8rem}
 .row .v{font-weight:600;white-space:nowrap}
-.x{background:none;border:1px solid var(--line);border-radius:8px;color:var(--muted);min-width:36px;min-height:36px}
+.x{background:transparent;border:1px solid #8B3A42;border-radius:8px;color:#FF9AA3;min-width:66px;min-height:36px;padding:0 9px;font-size:.78rem;font-weight:600;flex:none}
 .empty{color:var(--muted);font-size:.9rem;margin:0}
 .cat{position:relative;padding:8px 10px;margin-bottom:6px;border-radius:8px;background:var(--raised);overflow:hidden;display:flex;justify-content:space-between}
 .cat i{position:absolute;inset:0 auto 0 0;background:var(--accent-bg)}
@@ -544,7 +544,7 @@ function tot(m,t){return S.tx.filter(function(x){return x.type===t&&(!m||x.date.
 function accName(id){var a=S.accounts.filter(function(x){return x.id===id})[0];return a?a.name:"—"}
 function bal(a){return S.tx.filter(function(x){return x.acc===a.id}).reduce(function(s,x){return s+(x.type==="e"?x.val:-x.val)},a.initial)}
 function el(t,c,x){var e=document.createElement(t);if(c)e.className=c;if(x!==undefined)e.textContent=x;return e}
-function delBtn(label,fn){var b=el("button","x","×");b.setAttribute("aria-label",label);b.onclick=fn;return b}
+function delBtn(label,fn){var b=el("button","x","Apagar");b.setAttribute("aria-label",label);b.title=label;b.onclick=fn;return b}
 function removeTransaction(id){
   if(!currentUser||!db||activePerson!==myPerson){
     status("Entre no seu próprio espaço para apagar lançamentos.");
