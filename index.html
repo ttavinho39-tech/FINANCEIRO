@@ -557,6 +557,46 @@ footer{font-size:.72rem;color:#7f8b97}
 #mine>.hero{padding:19px 16px}.tabs{gap:7px}.tabs button{min-height:56px;padding:8px 9px}.top{gap:8px}.car{width:70px;height:58px}}
 @media(max-width:390px){.tabs button strong{font-size:.82rem}.tabs button .space-sub{font-size:.62rem}.stats{gap:8px}.stat b{font-size:.85rem}.stat span{font-size:.65rem}.hero .big{font-size:2.15rem}}
 
+
+/* US GURI — modo essencial: futurista, direto e com cor individual por integrante */
+body{background:radial-gradient(ellipse at 50% -22%,color-mix(in srgb,var(--accent) 16%,#11151b) 0%,#090c10 52%,#07090c 100%)!important}
+main{max-width:980px;padding:22px 18px 42px}
+.top{border-bottom:1px solid color-mix(in srgb,var(--accent) 65%,#303943);padding-bottom:14px;margin-bottom:16px}
+.top:after{width:120px;background:var(--accent)}
+.top h1{font-size:clamp(1.25rem,3.6vw,2rem)!important;text-shadow:0 0 22px color-mix(in srgb,var(--accent) 35%,transparent)!important}
+.nav{margin-bottom:14px}
+.tabs{gap:9px;margin-bottom:16px}
+.tabs button{min-height:58px;border:1px solid #2b3540;border-left:3px solid var(--person-color);border-radius:12px;background:#111820;transition:background .18s,border-color .18s}
+.tabs button[aria-selected="true"]{background:color-mix(in srgb,var(--person-color) 18%,#111820);border-color:var(--person-color);box-shadow:0 0 18px color-mix(in srgb,var(--person-color) 16%,transparent),inset 0 0 0 1px color-mix(in srgb,var(--person-color) 35%,transparent)}
+#mine{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:13px;align-items:start}
+#mine>.hero{grid-column:1/-1;margin:0;padding:23px 24px;border:1px solid color-mix(in srgb,var(--accent) 40%,#303943)!important;border-radius:17px;background:linear-gradient(125deg,color-mix(in srgb,var(--accent) 20%,#111820),#11161c 62%,#0d1218)!important;box-shadow:0 12px 34px #0006,inset 0 1px #ffffff0b!important}
+#mine>.hero:after{color:var(--accent);opacity:.07}
+#mine>.hero .big{font-size:clamp(2rem,5vw,3.25rem);text-shadow:0 0 24px color-mix(in srgb,var(--accent) 22%,transparent)!important}
+#mine>.card:not(#goalCard):not(#budgetCard):not(#recurringCard):not(#netWorthCard),#mine>details#statementImport{margin:0;padding:17px;border:1px solid #29333e;border-radius:14px;background:linear-gradient(145deg,#141b22,#0f151b);box-shadow:0 8px 24px #0003}
+#mine>section.card:has(#fv){grid-column:1;grid-row:2}
+#mine>details#statementImport{grid-column:2;grid-row:2}
+#mine>section.card:has(#ex){grid-column:1/-1}
+#mine>section.card.goal-card,#mine>#budgetCard,#mine>#recurringCard,#mine>#netWorthCard,#mine>details.card:not(#statementImport),#mine>#hol,#mine>#gp,#mine>#generalPanel{display:none!important}
+#mine .seg button[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:#fff;box-shadow:0 0 14px color-mix(in srgb,var(--accent) 22%,transparent)}
+#mine .go{background:var(--accent)!important;border:1px solid var(--accent)!important;color:#fff!important;box-shadow:0 5px 18px color-mix(in srgb,var(--accent) 22%,transparent)!important}
+#mine input:focus,#mine select:focus{border-color:var(--accent);box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 18%,transparent);outline:0}
+#mine .card h2{font-size:1rem;margin-bottom:10px}
+#mine .form-help{font-size:.78rem;line-height:1.4}
+#mine .row{border-bottom-color:#252f39}
+#mine .x{border-color:#48535e}
+#statementImport>summary{padding:4px 0;min-height:34px}
+#statementImport[open]>summary{padding-bottom:12px}
+#statementImport .details-body{padding:0}
+@media(max-width:680px){
+ main{padding:15px 12px 30px}
+ #mine{grid-template-columns:minmax(0,1fr);gap:11px}
+ #mine>.hero,#mine>section.card:has(#fv),#mine>details#statementImport,#mine>section.card:has(#ex){grid-column:1!important;grid-row:auto!important}
+ #mine>.hero{padding:19px 17px}
+ .tabs{grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+ .tabs button{min-height:54px;padding:8px 10px}
+ .stats{gap:9px}
+}
+
 </style>
 </head>
 <body>

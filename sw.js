@@ -1,4 +1,4 @@
-const CACHE_NAME = "minhas-financas-shell-v18";
+const CACHE_NAME = "minhas-financas-shell-v19";
 const APP_SHELL = ["./", "./index.html", "./manifest.webmanifest", "./icon.svg", "./statement-importer.js", "./statement-import-ui.js", "./guri-assistant.js"];
 
 self.addEventListener("install", (event) => {
