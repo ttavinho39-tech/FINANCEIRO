@@ -597,6 +597,35 @@ main{max-width:980px;padding:22px 18px 42px}
  .stats{gap:9px}
 }
 
+
+/* Redesign v2 — menos ruído, recursos avançados continuam acessíveis */
+#mine{display:flex!important;flex-direction:column!important;gap:12px!important}
+#mine>.hero{width:100%;margin:0!important;padding:22px!important;border:1px solid color-mix(in srgb,var(--accent) 48%,#303943)!important;border-radius:18px!important;background:linear-gradient(125deg,color-mix(in srgb,var(--accent) 19%,#111820),#11161c 68%,#0b1015)!important;box-shadow:0 12px 34px #0006,inset 0 1px #ffffff0b!important}
+#mine>.hero .big{font-size:clamp(2rem,5vw,3.1rem)!important}
+#mine>section.card,#mine>details.card{width:100%;margin:0!important;border:1px solid #293540!important;border-radius:15px!important;background:linear-gradient(145deg,#151d25,#0e141a)!important;box-shadow:0 8px 24px #0003!important}
+#mine>section.card:has(#fv){order:2;padding:18px!important}
+#mine>details#statementImport{order:3;padding:15px 18px!important}
+#mine>section.card:has(#ex){order:4;padding:18px!important}
+#mine>.hero{order:1}
+#mine:not(.show-extras)>.goal-card,#mine:not(.show-extras)>#budgetCard,#mine:not(.show-extras)>#recurringCard,#mine:not(.show-extras)>#netWorthCard,#mine:not(.show-extras)>details.card:not(#statementImport),#mine:not(.show-extras)>#hol,#mine:not(.show-extras)>#gp{display:none!important}
+#mine.show-extras>.goal-card,#mine.show-extras>#budgetCard,#mine.show-extras>#recurringCard,#mine.show-extras>#netWorthCard,#mine.show-extras>details.card:not(#statementImport){display:block!important}
+#mine .go{background:var(--accent)!important;border:1px solid var(--accent)!important;color:#fff!important;box-shadow:0 5px 18px color-mix(in srgb,var(--accent) 20%,transparent)!important}
+#mine .seg button[aria-pressed="true"]{background:var(--accent)!important;border-color:var(--accent)!important;color:white!important}
+#mine input:focus,#mine select:focus{border-color:var(--accent)!important;box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 18%,transparent)!important;outline:0}
+#mine .card h2{font-size:1rem!important;letter-spacing:.01em}
+#mine .form-help{font-size:.78rem;line-height:1.45}
+#mine>details#statementImport>summary{padding:2px 0;min-height:32px}
+#mine>details#statementImport .details-body{padding:8px 0 0}
+#extrasToggle{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;min-height:42px;margin:0 0 12px;padding:10px 14px;border:1px solid #303b47;border-radius:12px;background:#111820;color:#dce5ee;font-weight:650;letter-spacing:.02em}
+#extrasToggle:before{content:"＋";color:var(--accent);font-size:1.1rem}
+#mine.show-extras+#extrasToggle:before{content:"－"}
+#tb{gap:8px}
+#tb button{border:1px solid #2c3742;border-left:3px solid var(--person-color)!important;border-radius:12px;background:#111820;min-height:54px}
+#tb button[aria-selected="true"]{background:color-mix(in srgb,var(--person-color) 18%,#111820)!important;border-color:var(--person-color)!important;box-shadow:0 0 17px color-mix(in srgb,var(--person-color) 17%,transparent)!important}
+.top{border-bottom:1px solid color-mix(in srgb,var(--accent) 55%,#303943);padding-bottom:13px}
+.top h1{text-shadow:0 0 20px color-mix(in srgb,var(--accent) 28%,transparent)}
+@media(max-width:680px){main{padding:14px 12px 28px!important}#mine>.hero{padding:18px!important}.stats{gap:8px}#tb{grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}#tb button{padding:8px;min-height:52px}}
+
 </style>
 </head>
 <body>
@@ -622,6 +651,7 @@ main{max-width:980px;padding:22px 18px 42px}
 <div class="nav"><button id="pv" aria-label="Mês anterior">‹</button><b id="ml"></b><button id="nx" aria-label="Próximo mês">›</button></div>
 
 <div class="tabs" id="tb" role="tablist"></div>
+<button type="button" id="extrasToggle" aria-expanded="false" aria-controls="mine">Mais ferramentas</button>
 <aside class="activity-toast" id="activityToast" hidden role="status" aria-live="polite"><div class="activity-toast-copy"><strong id="activityToastTitle">Novo lançamento</strong><span id="activityToastBody"></span></div><button id="activityToastOpen" type="button">Ver</button><button id="activityToastClose" type="button" aria-label="Fechar aviso">×</button></aside>
 <section class="notification-panel" id="notificationPanel" hidden aria-label="Central de notificações">
   <div class="notification-head"><h2>Notificações</h2><div class="notification-actions"><button id="installAppButton" type="button" hidden>Instalar no celular</button><button id="enableBrowserAlerts" type="button">Ativar avisos do celular</button><button id="markNotificationsRead" type="button">Marcar como lidas</button><button id="clearNotifications" type="button">Limpar</button></div></div>
@@ -1612,5 +1642,18 @@ if ("serviceWorker" in navigator && location.protocol === "https:") {
 <script src="statement-importer.js"></script>
 <script src="statement-import-ui.js"></script>
 <script src="guri-assistant.js"></script>
+
+<script>
+(function(){
+  var b=document.getElementById("extrasToggle"),area=document.getElementById("mine");
+  if(!b||!area)return;
+  b.addEventListener("click",function(){
+    var open=area.classList.toggle("show-extras");
+    b.setAttribute("aria-expanded",open?"true":"false");
+    b.textContent=open?"Ocultar ferramentas":"Mais ferramentas";
+  });
+})();
+</script>
+
 </body>
 </html>
