@@ -1595,18 +1595,6 @@ function commitStatementRows(parsed,msg){
   msg.textContent=added+" lançamento(s) importado(s). "+ignored+" duplicado(s) ignorado(s).";
   $("statementFile").value="";
 }
-$("importStatement").onclick=async function(){
-  var file=$("statementFile").files&&$("statementFile").files[0],msg=$("importMsg");
-  if(!file){msg.textContent="Escolha um arquivo PDF, OFX ou CSV primeiro.";return}
-  if(activePerson!==myPerson||!currentUser){msg.textContent="Entre no seu próprio espaço para importar.";return}
-  msg.textContent="Lendo extrato...";
-  try{
-    var parsed;
-    if(/\.pdf$/i.test(file.name)){parsed=await readPdfStatement(file)}
-    else{var text=await file.text();parsed=statementTransactions(text,file.name)}
-    commitStatementRows(parsed,msg);
-  }catch(err){msg.textContent=err.message||"Não foi possível importar esse arquivo."}
-};
 $("copyPdfText").onclick=async function(){
   var file=$("statementFile").files&&$("statementFile").files[0],msg=$("importMsg");
   if(!file||!(/\.pdf$/i.test(file.name))){msg.textContent="Selecione um PDF primeiro. O arquivo será lido somente neste navegador.";return}
