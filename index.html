@@ -1545,7 +1545,7 @@ async function extractPdfStatementText(file){
     form.append("file",file,file.name);
     var headers={};
     if(window.GURI_STATEMENT_READER_API_KEY)headers.Authorization="Bearer "+window.GURI_STATEMENT_READER_API_KEY;
-    var response=await fetch(String(readerUrl).replace(/\\/$/,"")+"/v1/extract",{method:"POST",headers:headers,body:form});
+    var response=await fetch(String(readerUrl).replace(/\/$/,"")+"/v1/extract",{method:"POST",headers:headers,body:form});
     var payload={};
     try{payload=await response.json();}catch(e){}
     if(!response.ok)throw new Error(payload.detail||"O serviço Python não conseguiu ler o PDF.");
