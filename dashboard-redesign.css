@@ -2,8 +2,8 @@
 :root{
  --bg:#090b10!important;--surface:#141923!important;--raised:#1c2430!important;
  --ink:#f3f4f8!important;--muted:#98a2b3!important;--line:#2b3442!important;
- --accent:#9b8cff!important;--accent-soft:#292440!important;--accent-bg:#30294d!important;
- --red:#9b8cff!important;--redtx:#d8d1ff!important;--g1:#b9adff!important;--g2:#9aa6b8!important;
+ --accent:#8B5CF6;--accent-soft:#292440;--accent-bg:#30294d;
+ --red:#8B5CF6;--redtx:#d8d1ff;--g1:#b9adff!important;--g2:#9aa6b8!important;
 }
 html,body{background:#090b10!important}
 body{background:radial-gradient(ellipse at 50% -24%,#25213c 0%,#10141d 40%,#090b10 75%)!important;color:#f3f4f8}
@@ -91,3 +91,38 @@ footer{font-size:.72rem;color:#788496}
  .go,.tabs button,#logout,.notification-toggle{transition:transform .16s ease,filter .16s ease,border-color .16s ease}
  .go:active,.tabs button:active{transform:scale(.985)}
 }
+
+
+/* Identidade futurista por integrante: base grafite, acentos dinâmicos. */
+:root{
+ --accent:#8B5CF6;
+ --accent-soft:color-mix(in srgb,var(--accent) 22%,#151a22);
+ --accent-bg:color-mix(in srgb,var(--accent) 30%,#111720);
+}
+.top{border-bottom:1px solid color-mix(in srgb,var(--accent) 55%,#303943)!important}
+.top h1 span{color:var(--accent)!important;text-shadow:0 0 18px color-mix(in srgb,var(--accent) 38%,transparent)!important}
+.tabs button[aria-selected=true]{
+ background:linear-gradient(135deg,color-mix(in srgb,var(--accent) 24%,#171d27),#171d27)!important;
+ border-color:color-mix(in srgb,var(--accent) 68%,#303943)!important;
+ border-left:3px solid var(--accent)!important;
+ box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--accent) 22%,transparent),0 0 18px color-mix(in srgb,var(--accent) 12%,transparent)!important;
+ color:#fff!important
+}
+#mine>.hero{
+ border:1px solid color-mix(in srgb,var(--accent) 42%,#303943)!important;
+ border-left:5px solid var(--accent)!important;
+ background:linear-gradient(115deg,color-mix(in srgb,var(--accent) 19%,#202831) 0%,#171d24 55%,#14191f 100%)!important;
+ box-shadow:0 12px 30px #0006,0 0 22px color-mix(in srgb,var(--accent) 10%,transparent)!important
+}
+#mine>section.card:has(#fv){border-top:2px solid color-mix(in srgb,var(--accent) 65%,#303943)!important}
+.seg button[aria-pressed=true],.seg button.e[aria-pressed=true]{
+ background:var(--accent)!important;border-color:var(--accent)!important;color:#10151a!important
+}
+.go{background:linear-gradient(110deg,var(--accent),color-mix(in srgb,var(--accent) 70%,#8793a4))!important;border-color:var(--accent)!important;color:#fff!important;box-shadow:0 7px 20px color-mix(in srgb,var(--accent) 22%,transparent)!important}
+input:focus,select:focus{border-color:var(--accent)!important;outline:2px solid color-mix(in srgb,var(--accent) 22%,transparent)!important}
+#advancedTools>summary:after{color:var(--accent)!important}
+.notification-count{background:var(--accent)!important;color:#101018!important}
+.activity-toast{border-color:color-mix(in srgb,var(--accent) 65%,#303943)!important}
+#guriAiFab{background:linear-gradient(110deg,var(--accent),color-mix(in srgb,var(--accent) 70%,#8793a4))!important;color:#fff!important;box-shadow:0 8px 26px color-mix(in srgb,var(--accent) 28%,transparent)!important}
+.login-screen .login-card button{background:#cbd2d9!important;color:#11161b!important;border-color:#cbd2d9!important}
+.login-brand span{color:#cbd2d9!important;text-shadow:none!important}
