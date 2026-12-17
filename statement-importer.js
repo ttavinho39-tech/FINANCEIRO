@@ -226,6 +226,64 @@
     return { rows: rows, rejected: rejected, warnings: warnings };
   }
 
+  // ---------- PDF Mercado Pago (linhas de descrição podem vir antes da data) ----------
+  function parseMercadoPagoPdf(text, ctx) {
+    var rows = [], rejected = [];
+    var lines = String(text).replace(/\u00a0/g, " ").split(/\r?\n/).map(function (l) { return l.replace(/\s+/g, " ").trim(); });
+    var idRe = /\b\d{10,16}\b/;
+    var dateRe = /\b\d{2}[-/]\d{2}[-/]\d{4}\b/;
+    var moneyRe = /(?:[-−–]\s*)?(?:R\$\s*)?(?:[-−–]\s*)?\d{1,3}(?:\.\d{3})*,\d{2}(?:\s*[-−–])?(?:\s+[DC]\b)?|(?:[-−–]\s*)?(?:R\$\s*)?\d+,\d{2}(?:\s*[-−–])?(?:\s+[DC]\b)?/g;
+    var prefixRe = /^(PIX|PAGAMENTO|TRANSFER[EÊ]NCIA|RENDIMENTOS?|DINHEIRO|SAQUE|REEMBOLSO|ESTORNO|DEP[ÓO]SITO|TED|DOC|COMPRA|TARIFA|CR[EÉ]DITO|D[EÉ]BITO)\b/i;
+    function cleanLine(s) {
+      return String(s || "").replace(dateRe, " ").replace(idRe, " ").replace(moneyRe, " ").replace(/\s+/g, " ").trim();
+    }
+    lines.forEach(function (line, i) {
+      var id = line.match(idRe);
+      if (!id) return;
+      var amounts = line.match(moneyRe) || [];
+      if (!amounts.length) return;
+      var dateMatch = line.match(dateRe), date = dateMatch ? parseDate(dateMatch[0]) : "";
+      if (!date) {
+        // Só usa data vizinha quando não há outra transação entre ela e esta linha.
+        for (var distance = 1; distance <= 2 && !date; distance++) {
+          var before = i - distance, after = i + distance;
+          if (before >= 0 && !idRe.test(lines[before])) {
+            var bm = lines[before].match(dateRe);
+            if (bm) date = parseDate(bm[0]);
+          }
+          if (!date && after < lines.length && !idRe.test(lines[after])) {
+            var am = lines[after].match(dateRe);
+            if (am) date = parseDate(am[0]);
+          }
+        }
+      }
+      if (!date) {
+        rejected.push({ line: i + 1, text: line.slice(0, 100), reason: "Não encontrei a data desta movimentação." });
+        return;
+      }
+      var parts = [];
+      if (i > 0 && prefixRe.test(lines[i - 1])) parts.push(lines[i - 1]);
+      var middle = cleanLine(line);
+      if (middle) parts.push(middle);
+      if (i + 1 < lines.length && !idRe.test(lines[i + 1]) && !dateRe.test(lines[i + 1]) &&
+          !moneyRe.test(lines[i + 1]) && !prefixRe.test(lines[i + 1]) &&
+          !/^(?:\d+\s*\/\s*\d+|data\s+descri|saldo|total|extrato|página|pagina|data de geração)/i.test(lines[i + 1])) {
+        parts.push(lines[i + 1]);
+      }
+      var desc = parts.join(" ").replace(/\s+/g, " ").trim();
+      if (!desc) desc = "Movimentação Mercado Pago";
+      var amount = parseMoney(amounts[0]);
+      if (amount === null || amount === 0) {
+        rejected.push({ line: i + 1, text: line.slice(0, 100), reason: "Valor da movimentação ausente, zero ou ilegível." });
+        return;
+      }
+      var direction = directionFromText(desc + " " + line);
+      var type = amount < 0 ? "g" : direction || "?";
+      rows.push(makeRow({ date: date, desc: desc, amount: amount, type: type, bank: ctx.bank.name, source: "PDF", raw: line.slice(0, 180) }));
+    });
+    return { rows: rows, rejected: rejected };
+  }
+
   // ---------- Texto de PDF ----------
   var RE_MONEY = /(?:[-−–]\s*)?(?:R\$\s*)?(?:[-−–]\s*)?\d{1,3}(?:\.\d{3})*,\d{2}(?:\s*[-−–])?(?:\s+[DC]\b)?|(?:[-−–]\s*)?(?:R\$\s*)?\d+,\d{2}(?:\s*[-−–])?(?:\s+[DC]\b)?/g;
   var RE_DATE_START = /^(\d{1,2}[\/.-]\d{1,2}[\/.-]\d{2,4}|\d{4}-\d{2}-\d{2}|\d{1,2}\/\d{1,2}|\d{1,2} (?:DE )?[A-Za-zçÇ]{3,9}\.? (?:DE )?\d{4}|\d{1,2} [A-Za-z]{3}\b)(?=\s|$)\s*(.*)$/i;
@@ -307,6 +365,7 @@
     if (!src.trim()) res = { rows: [], rejected: [], warnings: ["O arquivo está vazio."] };
     else if (format === "OFX") res = parseOFX(src, ctx);
     else if (format === "CSV") res = parseCSV(src, ctx);
+    else if (bank.id === "mercado-pago") res = parseMercadoPagoPdf(src, ctx);
     else res = parseStatementText(src, ctx);
 
     var warnings = (res.warnings || []).slice();
