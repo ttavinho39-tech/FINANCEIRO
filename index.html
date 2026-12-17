@@ -852,8 +852,8 @@ function statementTransactions(text,fileName){
   var headerRow=-1,headers=[];
   for(var h=0;h<Math.min(lines.length,15);h++){
     var candidate=csvCells(lines[h],delimiter).map(normalizeStatementHeader);
-    var hasDate=candidate.some(function(x){return /^(data|date|createdat|createddate|transactiondate|settlementdate|posteddate|datatransacao|datamovimento|datahora)$/.test(x)});
-    var hasAmount=candidate.some(function(x){return /^(valor|value|amount|transactionamount|settlementnetamount|netamount|valorliquido|valordatransacao|valortransacao|credit|credito|debit|debito|entrada|saida)$/.test(x)});
+    var hasDate=candidate.some(function(x){return /data|date/.test(x)});
+    var hasAmount=candidate.some(function(x){return /valor|value|amount|settlementnet|credit|debit|entrada|saida/.test(x)});
     if(hasDate&&hasAmount){headerRow=h;headers=candidate;break}
   }
   if(headerRow<0)throw new Error("Não identifiquei o cabeçalho do CSV. Procure as colunas de data e valor; bancos podem incluir linhas de título antes da tabela.");
@@ -900,8 +900,8 @@ function statementTransactions(text,fileName){
       description=fallback.join(" · ");
     }
     if(!description)description=bank?"Movimentação "+bank:"Movimentação bancária";
-    var incomeWords=/credito|credit|entrada|receb|deposit|cashback|rendimento|settlement|income|pix recebido|transferencia recebida/.test(typeText);
-    var expenseWords=/debito|debit|saida|despesa|pagamento|compra|withdrawal|payout|refund|expense|pix enviado|transferencia enviada|saque/.test(typeText);
+    var incomeWords=/credito|credit|entrada|receb|deposit|cashback|rendimento|settlement|income|pix recebido|transferencia recebida|^c$/.test(typeText);
+    var expenseWords=/debito|debit|saida|despesa|pagamento|compra|withdrawal|payout|refund|expense|pix enviado|transferencia enviada|saque|^d$/.test(typeText);
     var income=amount>0;
     if(expenseWords&&!incomeWords)income=false;
     else if(incomeWords&&!expenseWords)income=true;
