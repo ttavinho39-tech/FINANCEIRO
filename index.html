@@ -204,6 +204,36 @@ h2,.card h2,.login-card h2{font-family:"Space Grotesk",sans-serif!important;font
 .go:active,.login-card button:active{transform:translateY(2px);box-shadow:0 3px 0 #64151d!important}
 @media(max-width:420px){.top h1{font-size:1.22rem!important}.brand-kicker{letter-spacing:.22em}}
 
+
+/* Acabamento arredondado: superfícies mais suaves em toda a dashboard */
+:root{
+ --radius-card:26px;
+ --radius-control:16px;
+ --radius-pill:999px;
+}
+.hero,#mine>.hero{border-radius:30px!important}
+.card,#mine>.card,#mine>details.card,.general-card,.login-card{border-radius:24px!important}
+.tabs button{border-radius:20px!important}
+.nav button{border-radius:50%!important}
+.seg button{border-radius:999px!important}
+input,select,textarea{border-radius:15px!important}
+.go,.login-card button{border-radius:999px!important}
+#logout,.x{border-radius:999px!important}
+.cat{border-radius:14px!important}
+.ribbon{border-radius:999px!important}
+.col{border-radius:14px!important}
+.details-card{border-radius:22px!important;overflow:hidden}
+.details-card>summary{border-radius:22px}
+.row{border-radius:12px}
+button{transition:border-radius .18s ease,background .18s ease,transform .18s ease}
+button:active{transform:scale(.985)}
+@media(max-width:560px){
+ main{padding-left:13px;padding-right:13px}
+ .hero,#mine>.hero{border-radius:25px!important}
+ .card,#mine>.card,#mine>details.card,.general-card{border-radius:21px!important}
+ .tabs button{border-radius:17px!important}
+}
+
 </style>
 </head>
 <body>
