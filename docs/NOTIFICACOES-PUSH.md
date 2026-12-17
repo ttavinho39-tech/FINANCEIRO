@@ -1,32 +1,28 @@
-# Notificações da Guri Finanças — proposta
+# Notificações da Guri Finanças
 
-## O comportamento desejado
-Quando uma pessoa registra um gasto, as outras pessoas que aceitaram receber avisos podem receber uma notificação no celular, por exemplo: “Vareio adicionou um gasto · R$ 85,00 · Alimentação”. Ao tocar, o app abre o lançamento. Na tela do app, a pessoa pode reagir (👍, ❤️ etc.).
+## Alternativa gratuita implementada nesta branch
+A dashboard agora possui uma central de notificações locais e observa os lançamentos novos dos outros integrantes no Realtime Database enquanto o usuário está autenticado e com a página aberta.
 
-## Arquitetura segura
-1. Cada pessoa ativa notificações por um botão dentro do app; o navegador pede permissão somente após esse toque.
-2. O navegador registra a assinatura push e a associa ao UID autenticado. Tokens/assinaturas nunca ficam públicos nem são enviados para o cliente de outra pessoa.
-3. Um backend confiável detecta novos lançamentos em `spaces/{pessoa}/tx` e envia FCM apenas aos outros membros que optaram por receber.
-4. O Service Worker mostra o aviso e trata o clique, abrindo o app no lançamento correto.
-5. As reações são gravadas no Realtime Database com UID e lançamento, obedecendo regras que ainda precisam ser desenhadas e testadas.
+- Detecta novos lançamentos nos espaços dos outros integrantes; não notifica alterações antigas no primeiro carregamento.
+- Mantém até 60 avisos no histórico local do navegador.
+- Permite abrir o lançamento na área da pessoa que o registrou e destacá-lo.
+- Permite marcar avisos como lidos, limpar o histórico e, opcionalmente, ativar alertas do sistema operacional.
+- Os alertas do sistema usam a permissão de notificações do navegador e o Service Worker; a permissão só é solicitada quando o usuário toca em “Ativar avisos do celular”.
+- O histórico e a preferência de alertas ficam no armazenamento local do aparelho, separados pelo UID autenticado. Não são enviados ao Firebase nem sincronizados entre dispositivos.
 
-## Custo e plano Firebase
-- O Firebase Cloud Messaging (FCM) é um produto sem custo.
-- O Firebase Cloud Functions, que seria o caminho natural para detectar lançamentos no Realtime Database e enviar FCM com credenciais seguras, exige o plano Blaze e uma conta de faturamento vinculada. Há cotas gratuitas para uso baixo, mas o Blaze é pagamento por uso; não posso prometer custo zero nem habilitar faturamento sem autorização.
-- Não coloque credenciais de servidor, service account ou chave privada no `index.html`, no GitHub ou no navegador.
-- Sem backend, podemos fazer uma central de notificações dentro do app e avisos locais enquanto o app estiver aberto; isso não é push confiável com o app fechado.
+## Limitações importantes
+- O aviso depende de a dashboard estar aberta e conectada ao Firebase em cada aparelho que deve receber os avisos. Pode funcionar com a aba em segundo plano se o navegador mantiver a página ativa, mas o sistema pode suspender abas e interromper a observação.
+- **Não é push real:** se a dashboard estiver fechada, o navegador encerrado, o aparelho sem conexão ou a página suspensa, nenhum aviso novo será recebido. Não há backend que detecte eventos com os clientes offline.
+- A central é local a cada navegador/aparelho; não é um feed compartilhado entre dispositivos.
+- Nesta fase, são avisos de novos lançamentos. Edição, exclusão e reações compartilhadas não estão implementadas.
+- O app já consulta os espaços dos integrantes para a visão Geral; as notificações usam leitura em tempo real desses mesmos espaços. Se as regras atuais do Realtime Database não permitirem essa leitura, os avisos podem não funcionar. Nenhuma regra foi alterada nesta branch.
 
-## Compatibilidade de celular
-- Android: Chrome e navegadores compatíveis com Web Push, com a dashboard instalada ou aberta e permissão concedida.
-- iPhone: Web Push para web apps adicionadas à Tela de Início no iOS/iPadOS 16.4 ou posterior; o usuário precisa adicionar a Guri Finanças à Tela de Início e aceitar as notificações.
-- Em todos os casos, a dashboard precisa estar em HTTPS, e o usuário pode desativar os avisos nas configurações do aparelho.
+## Como usar
+1. Entre na Guri Finanças.
+2. Abra **Avisos** no cabeçalho.
+3. Opcional: toque em **Ativar avisos do celular** e aceite a permissão do navegador.
+4. Mantenha a dashboard aberta e conectada. Quando outra pessoa adicionar um lançamento, ele aparece na central; se os alertas estiverem ativados, aparece também um aviso do aparelho.
+5. Toque em **Ver lançamento** para abrir a área do integrante e destacar o registro.
 
-## Próximas etapas técnicas
-1. Confirmar se o projeto Firebase está no Spark ou Blaze e se você aceita vincular faturamento para usar Cloud Functions (mesmo com baixo uso, é necessário o Blaze).
-2. Gerar a chave pública VAPID em Firebase Console → Configurações do projeto → Cloud Messaging → Configuração da Web.
-3. Preparar o Service Worker de mensagens, a tela de preferências e o registro de dispositivos por UID.
-4. Implementar função server-side com validação de autoria, exclusão de tokens inválidos, limite anti-spam e envio aos outros membros.
-5. Criar regras para tokens, preferências e reações; testar no Emulator Suite/Rules Playground sem afetar as regras atuais.
-6. Testar com duas contas e dois celulares: criar gasto, receber aviso com app em segundo plano, abrir o lançamento e reagir.
-
-**Status:** documentação e arquitetura apenas. Nenhum token, credencial, função de envio ou regra foi publicada.
+## Push real no futuro
+O Firebase Cloud Messaging (FCM) não cobra pelo envio, mas a entrega com a aplicação fechada precisa de um serviço confiável no servidor para observar mudanças e enviar mensagens. Cloud Functions exige o plano Blaze e faturamento vinculado. Como o usuário não autorizou faturamento, essa arquitetura não foi habilitada nem será ativada nesta fase.
