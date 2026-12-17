@@ -416,6 +416,13 @@ body{
 .notification-item-main small{font-size:.7rem;color:var(--muted)}
 .notification-empty{font-size:.82rem;color:var(--muted);text-align:center;padding:14px 5px}
 .activity-highlight{outline:2px solid #8b5cf6!important;background:#29233c!important;scroll-margin-top:18px}
+
+.activity-toast{position:fixed;z-index:10000;left:14px;right:14px;bottom:18px;max-width:560px;margin:auto;padding:13px;background:#202630;border:1px solid #66717e;border-left:4px solid #8b5cf6;border-radius:12px;box-shadow:0 12px 36px #0009;display:flex;align-items:center;gap:10px}
+.activity-toast[hidden]{display:none}
+.activity-toast-copy{min-width:0;flex:1}
+.activity-toast-copy strong{display:block;font-size:.88rem}
+.activity-toast-copy span{display:block;color:#c2cbd4;font-size:.78rem;margin-top:3px;overflow-wrap:anywhere}
+.activity-toast button{border:1px solid #46515d;background:#303a46;color:#fff;border-radius:8px;padding:8px 10px;font-size:.78rem;white-space:nowrap}
 </style>
 </head>
 <body>
@@ -441,6 +448,7 @@ body{
 <div class="nav"><button id="pv" aria-label="Mês anterior">‹</button><b id="ml"></b><button id="nx" aria-label="Próximo mês">›</button></div>
 
 <div class="tabs" id="tb" role="tablist"></div>
+<aside class="activity-toast" id="activityToast" hidden role="status" aria-live="polite"><div class="activity-toast-copy"><strong id="activityToastTitle">Novo lançamento</strong><span id="activityToastBody"></span></div><button id="activityToastOpen" type="button">Ver</button><button id="activityToastClose" type="button" aria-label="Fechar aviso">×</button></aside>
 <section class="notification-panel" id="notificationPanel" hidden aria-label="Central de notificações">
   <div class="notification-head"><h2>Notificações</h2><div class="notification-actions"><button id="enableBrowserAlerts" type="button">Ativar avisos do celular</button><button id="markNotificationsRead" type="button">Marcar como lidas</button><button id="clearNotifications" type="button">Limpar</button></div></div>
   <p class="notification-help" id="notificationHelp">Avisos de novos lançamentos dos outros integrantes enquanto esta dashboard estiver aberta. O histórico fica salvo somente neste aparelho.</p>
@@ -957,6 +965,15 @@ function browserActivityAlert(item){
     return reg.showNotification(item.title,{body:item.body,icon:"./icon.svg",badge:"./icon.svg",tag:"guri-"+item.key,data:{person:item.person,txId:item.txId},renotify:false});
   }).catch(function(){});
 }
+function showActivityToast(item){
+  var toast=$("activityToast");
+  if(!toast)return;
+  $("activityToastTitle").textContent=item.title;
+  $("activityToastBody").textContent=item.body;
+  toast.hidden=false;
+  $("activityToastOpen").onclick=function(){toast.hidden=true;openActivityNotification(item.key);};
+}
+$("activityToastClose").addEventListener("click",function(){$("activityToast").hidden=true;});
 function receiveActivity(person,item){
   if(!item||!item.id)return;
   var key=person+":"+String(item.id);
@@ -970,6 +987,7 @@ function receiveActivity(person,item){
   activityNotifications=activityNotifications.slice(0,60);
   activitySave();
   renderActivityNotifications();
+  showActivityToast(record);
   browserActivityAlert(record);
 }
 function startActivityWatchers(){
