@@ -1536,6 +1536,21 @@ function pdfStatementTransactions(text){
   return rows;
 }
 async function extractPdfStatementText(file){
+  // Serviço Python opcional: ativado somente após hospedagem e configuração da URL.
+  // Sem URL configurada, mantém o leitor local atual como fallback.
+  var readerUrl=window.GURI_STATEMENT_READER_URL;
+  if(readerUrl){
+    var form=new FormData();
+    form.append("file",file,file.name);
+    var headers={};
+    if(window.GURI_STATEMENT_READER_API_KEY)headers.Authorization="Bearer "+window.GURI_STATEMENT_READER_API_KEY;
+    var response=await fetch(String(readerUrl).replace(/\\/$/,"")+"/v1/extract",{method:"POST",headers:headers,body:form});
+    var payload={};
+    try{payload=await response.json();}catch(e){}
+    if(!response.ok)throw new Error(payload.detail||"O serviço Python não conseguiu ler o PDF.");
+    if(!payload.ok||typeof payload.text!=="string"||payload.text.replace(/\\s/g,"").length<30)throw new Error("O serviço Python não encontrou texto suficiente neste PDF.");
+    return payload.text;
+  }
   if(!window.pdfjsLib)throw new Error("O leitor de PDF não carregou. Verifique sua conexão e atualize a página.");
   pdfjsLib.GlobalWorkerOptions.workerSrc="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
   var data=await file.arrayBuffer(),pdf=await pdfjsLib.getDocument({data:data}).promise,all=[];
@@ -1550,8 +1565,8 @@ async function extractPdfStatementText(file){
       all.push(groups[y].sort(function(a,b){return a.x-b.x}).map(function(x){return x.text}).join(" "));
     });
   }
-  var nativeText=all.join("\n");
-  if(nativeText.replace(/\s/g,"").length>=30)return nativeText;
+  var nativeText=all.join("\\n");
+  if(nativeText.replace(/\\s/g,"").length>=30)return nativeText;
   if(!window.Tesseract)throw new Error("Este PDF parece digitalizado. O OCR não carregou; confira sua conexão e tente novamente.");
   var worker=null,ocrPages=[];
   try{
@@ -1574,9 +1589,9 @@ async function extractPdfStatementText(file){
   }finally{
     if(worker)await worker.terminate();
   }
-  var ocrText=ocrPages.join("\n");
-  if(ocrText.replace(/\s/g,"").length<30)throw new Error("Não consegui reconhecer texto suficiente. Tente baixar o extrato em OFX ou CSV no aplicativo do banco.");
-  if(pdf.numPages>20)ocrText+="\n\n[OCR limitado às primeiras 20 páginas.]";
+  var ocrText=ocrPages.join("\\n");
+  if(ocrText.replace(/\\s/g,"").length<30)throw new Error("Não consegui reconhecer texto suficiente. Tente baixar o extrato em OFX ou CSV no aplicativo do banco.");
+  if(pdf.numPages>20)ocrText+="\\n\\n[OCR limitado às primeiras 20 páginas.]";
   return ocrText;
 }
 async function readPdfStatement(file){
