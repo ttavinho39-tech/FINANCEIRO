@@ -97,11 +97,12 @@
   }
 
   // ---------- Direção (entrada/saída) ----------
-  var RE_IN = /\b(CREDITO|RECEBID[OA]|RECEBIMENTO|PIX RECEBIDO|TRANSFERENCIA RECEBIDA|TED RECEBIDA|DOC RECEBIDO|DEPOSITO|ESTORNO|CASHBACK|RENDIMENTO|SALARIO|REEMBOLSO|DEVOLUCAO)\b/;
+  var RE_IN = /\b(CREDITO|RECEBID[OA]|RECEBIMENTO|PIX RECEBIDO|TRANSFERENCIA RECEBIDA|TED RECEBIDA|DOC RECEBIDO|DEPOSITO|ESTORNO|CASHBACK|RENDIMENTOS?|SALARIO|REEMBOLSO|DEVOLUCAO)\b/;
   var RE_OUT = /\b(DEBITO|COMPRA|PAGAMENTO|PAGTO|PAGO|ENVIAD[OA]|ENVIO|PIX ENVIADO|PIX REALIZADO|TRANSFERENCIA ENVIADA|SAQUE|TARIFA|ANUIDADE|BOLETO|FATURA|TED ENVIADA)\b/;
 
   function directionFromText(txt) {
     var d = normalize(txt);
+    if (/\b(REEMBOLSO|ESTORNO|CASHBACK)\b/.test(d)) return "e";
     var i = RE_IN.test(d), o = RE_OUT.test(d);
     if (i && !o) return "e";
     if (o && !i) return "g";
@@ -113,11 +114,15 @@
   function makeRow(o) {
     var desc = String(o.desc || "").replace(/\s+/g, " ").trim().slice(0, 120) || "Movimentação bancária";
     var type = o.type || "?";
+    var normalizedDesc = normalize(desc), note = "";
+    if (/\bPAGAMENTO DE FATURA\b.*\bCARTAO\b/.test(normalizedDesc)) note = "Fatura de cartão: pode duplicar compras já lançadas no cartão; confira antes de importar.";
+    else if (/^SAQUE\b/.test(normalizedDesc)) note = "Saque em dinheiro: confirme se deve contar como gasto final.";
+    else if (/\bPARCELA\b.*\bEMPRESTIMO/.test(normalizedDesc)) note = "Parcela de empréstimo: confira se deve contar como despesa.";
     var row = {
       date: o.date, desc: desc, amount: Math.round(Math.abs(o.amount) * 100) / 100,
       type: type, cat: type === "e" ? "Entrada" : smartCategory(desc),
       bank: o.bank || "", source: o.source || "", raw: o.raw || "",
-      review: type === "?", internal: RE_INTERNAL.test(normalize(desc)), duplicate: false
+      review: type === "?" || !!note, note: note, internal: RE_INTERNAL.test(normalizedDesc), duplicate: false
     };
     return row;
   }
@@ -234,7 +239,7 @@
     var dateRe = /\b\d{2}[-/]\d{2}[-/]\d{4}\b/;
     var moneyRe = /(?:[-−–]\s*)?(?:R\$\s*)?(?:[-−–]\s*)?\d{1,3}(?:\.\d{3})*,\d{2}(?:\s*[-−–])?(?:\s+[DC]\b)?|(?:[-−–]\s*)?(?:R\$\s*)?\d+,\d{2}(?:\s*[-−–])?(?:\s+[DC]\b)?/g;
     var moneyLineRe = /(?:[-−–]\s*)?(?:R\$\s*)?(?:[-−–]\s*)?\d{1,3}(?:\.\d{3})*,\d{2}(?:\s*[-−–])?(?:\s+[DC]\b)?|(?:[-−–]\s*)?(?:R\$\s*)?\d+,\d{2}(?:\s*[-−–])?(?:\s+[DC]\b)?/;
-    var prefixRe = /^(PIX|PAGAMENTO|TRANSFER[EÊ]NCIA|RENDIMENTOS?|DINHEIRO|SAQUE|REEMBOLSO|ESTORNO|DEP[ÓO]SITO|TED|DOC|COMPRA|TARIFA|CR[EÉ]DITO|D[EÉ]BITO)\b/i;
+    var prefixRe = /^(PIX|PAGAMENTO|TRANSFER[EÊ]NCIA|RENDIMENTOS?|DINHEIRO|SAQUE|CUSTO|REEMBOLSO|ESTORNO|DEP[ÓO]SITO|TED|DOC|COMPRA|TARIFA|CR[EÉ]DITO|D[EÉ]BITO)\b/i;
     function cleanLine(s) {
       return String(s || "").replace(dateRe, " ").replace(idRe, " ").replace(moneyRe, " ").replace(/\s+/g, " ").trim();
     }
