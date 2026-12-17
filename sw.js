@@ -1,5 +1,5 @@
-const CACHE_NAME = "minhas-financas-shell-v12";
-const APP_SHELL = ["./", "./index.html", "./manifest.webmanifest", "./icon.svg"];
+const CACHE_NAME = "minhas-financas-shell-v14";
+const APP_SHELL = ["./", "./index.html", "./manifest.webmanifest", "./icon.svg", "./statement-importer.js", "./statement-import-ui.js"];
 
 self.addEventListener("install", (event) => {
   event.waitUntil(
@@ -14,6 +14,31 @@ self.addEventListener("activate", (event) => {
     caches.keys()
       .then((keys) => Promise.all(keys.filter((key) => key !== CACHE_NAME).map((key) => caches.delete(key))))
       .then(() => self.clients.claim())
+  );
+});
+
+
+/* Clique em um aviso local: abre a área da pessoa e destaca o lançamento. */
+self.addEventListener("notificationclick", (event) => {
+  event.notification.close();
+  const data = event.notification.data || {};
+  const person = typeof data.person === "string" ? data.person : "";
+  const txId = typeof data.txId === "string" ? data.txId : "";
+  const target = new URL("./", self.registration.scope);
+  if (person && txId) {
+    target.searchParams.set("person", person);
+    target.searchParams.set("tx", txId);
+  }
+  event.waitUntil(
+    self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((clients) => {
+      for (const client of clients) {
+        if ("navigate" in client) {
+          return client.navigate(target.href).then((windowClient) => windowClient ? windowClient.focus() : self.clients.openWindow(target.href));
+        }
+        return client.focus();
+      }
+      return self.clients.openWindow(target.href);
+    })
   );
 });
 

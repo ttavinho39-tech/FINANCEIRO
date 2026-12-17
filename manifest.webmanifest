@@ -1,8 +1,8 @@
 {
   "id": "./",
-  "name": "Minhas Finanças",
-  "short_name": "Finanças",
-  "description": "Dashboard financeira compartilhada",
+  "name": "Guri Finanças",
+  "short_name": "Guri Finanças",
+  "description": "Dashboard financeira compartilhada do Guri",
   "lang": "pt-BR",
   "start_url": "./",
   "scope": "./",
