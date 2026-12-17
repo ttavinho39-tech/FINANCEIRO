@@ -352,6 +352,7 @@ h2{letter-spacing:.005em}
     <label for="statementFile">Arquivo PDF, OFX ou CSV</label>
     <input id="statementFile" type="file" accept=".pdf,.ofx,.csv,application/pdf,text/csv,application/x-ofx">
     <button type="button" class="go" id="importStatement">Importar lançamentos</button>
+    <button type="button" class="go" id="copyPdfText" style="margin-top:8px;background:#303943;color:#f1f4f7">Extrair texto do PDF para diagnóstico</button>
     <p class="msg" id="importMsg" role="status"></p>
   </div>
 </details>
@@ -799,7 +800,7 @@ function pdfStatementTransactions(text){
   });
   return rows;
 }
-async function readPdfStatement(file){
+async function extractPdfStatementText(file){
   if(!window.pdfjsLib)throw new Error("O leitor de PDF não carregou. Verifique sua conexão e atualize a página.");
   pdfjsLib.GlobalWorkerOptions.workerSrc="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
   var data=await file.arrayBuffer(),pdf=await pdfjsLib.getDocument({data:data}).promise,all=[];
@@ -815,8 +816,11 @@ async function readPdfStatement(file){
     });
   }
   var text=all.join("\n");
-  if(text.replace(/\s/g,"").length<30)throw new Error("Esse PDF parece ser uma digitalização/imagem. Por enquanto, preciso de um PDF com texto selecionável ou de um OFX/CSV.");
-  return pdfStatementTransactions(text);
+  if(text.replace(/\s/g,"").length<30)throw new Error("Esse PDF parece ser uma digitalização/imagem, sem texto selecionável.");
+  return text;
+}
+async function readPdfStatement(file){
+  return pdfStatementTransactions(await extractPdfStatementText(file));
 }
 function commitStatementRows(parsed,msg){
   if(!parsed.length){msg.textContent="Não encontrei movimentações com data, valor e tipo identificáveis. O formato do extrato pode ser diferente.";return}
@@ -842,6 +846,17 @@ $("importStatement").onclick=async function(){
     else{var text=await file.text();parsed=statementTransactions(text,file.name)}
     commitStatementRows(parsed,msg);
   }catch(err){msg.textContent=err.message||"Não foi possível importar esse arquivo."}
+};
+$("copyPdfText").onclick=async function(){
+  var file=$("statementFile").files&&$("statementFile").files[0],msg=$("importMsg");
+  if(!file||!(/\.pdf$/i.test(file.name))){msg.textContent="Selecione um PDF primeiro. O arquivo será lido somente neste navegador.";return}
+  msg.textContent="Extraindo texto do PDF neste computador...";
+  try{
+    var extracted=await extractPdfStatementText(file);
+    if(!navigator.clipboard||!navigator.clipboard.writeText)throw new Error("Não consegui copiar automaticamente. Abra o PDF no Google Docs e copie o texto para compartilhar aqui.");
+    await navigator.clipboard.writeText(extracted);
+    msg.textContent="Texto extraído e copiado! Agora volte nesta conversa e cole (Ctrl+V). Nenhum lançamento foi salvo na dashboard.";
+  }catch(err){msg.textContent=err.message||"Não foi possível extrair o texto do PDF."}
 };
 
 $("logout").onclick=function(){if(liveRef){liveRef.off();liveRef=null;}auth.signOut()};
