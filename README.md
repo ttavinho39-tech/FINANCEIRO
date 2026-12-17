@@ -1,15 +1,34 @@
-# Dashboard Financeira
+# Guri Finanças
 
-Dashboard compartilhada para Vieira, Cauã, Dilo e Vareio.
+Dashboard financeira compartilhada para Vieira, Cauã, Dilo e Vareio.
 
 ## Configuração atual
-- Front-end HTML original preservado em `index.html`.
+- Front-end HTML preservado em `index.html`.
 - Firebase Authentication com e-mail e senha.
-- Realtime Database configurado para o projeto `dashboard-financeira-2cb13`.
-- Os perfis dos quatro usuários são cadastrados em `userProfiles/{uid}`.
+- Firebase **Realtime Database** no projeto `dashboard-financeira-2cb13`.
+- Os dados de cada pessoa ficam em `spaces/{pessoa}`; o vínculo de usuário fica em `userProfiles/{uid}`.
 
-## Atenção antes de publicar
-A integração foi adicionada, mas ainda é necessário testar os quatro logins e revisar a privacidade dos dados. A versão atual consulta os espaços dos usuários para montar a visualização do grupo; não habilite hospedagem pública nem considere o isolamento dos dados validado até que as regras e a lógica de visualização sejam ajustadas e testadas.
+## Importação de extratos — Fase 1
+A branch `melhorias-fase1` adiciona um importador local para PDF (texto extraível), CSV e OFX, com reconhecimento inicial de Inter, Mercado Pago, PicPay, Itaú, Bradesco e Nubank.
 
-## Publicação
-Depois da validação, habilite GitHub Pages usando a branch `main` e a pasta raiz.
+O fluxo oferece prévia antes de salvar, edição de descrição/categoria/tipo/conta, identificação de possíveis duplicados, histórico, desfazer uma importação e exclusão em lote. Os arquivos são processados no navegador; não são enviados a um serviço externo.
+
+### Testar localmente
+```bash
+python3 -m http.server 8080
+# abra http://localhost:8080
+node tests/importer.test.js
+```
+
+Os testes usam somente dados fictícios. O importador não foi validado com extratos reais nem com os quatro logins em navegador. PDFs escaneados dependem do OCR existente no app; prefira OFX ou CSV quando disponíveis.
+
+## Segurança do Firebase
+**Não publique regras de banco a partir deste pacote sem revisão.** Os arquivos de regras propostos no ZIP não foram instalados nem aplicados. Consulte `docs/SEGURANCA-FIREBASE.md`, faça backup do Realtime Database e teste as permissões no Rules Playground antes de qualquer publicação.
+
+A configuração do Firebase no front-end é pública por natureza; a proteção dos dados depende das regras corretas do Realtime Database e do controle de acesso.
+
+## Integrações externas
+Open Finance e WhatsApp **não estão implementados**. Consulte `docs/INTEGRACOES.md`: ambos exigem backend e credenciais, e podem gerar custos.
+
+## Publicação e rollback
+Esta branch é uma proposta para revisão. A dashboard publicada continua na `main`; só publique depois de revisar o diff, testar os quatro logins e aprovar as regras de segurança. Para reverter uma futura integração, prefira `git revert <commit>` e atualize a versão do cache em `sw.js`.
