@@ -1,7 +1,7 @@
 /* Guri Finanças — Assistente IA. A chave fica somente nesta sessão do navegador. */
 (function(){
 "use strict";
-var KEY="guri_gemini_key_session", HISTORY_PREFIX="guri_assistant_history_", MODEL="gemini-2.5-flash";
+var KEY="guri_gemini_key_session", HISTORY_PREFIX="guri_assistant_history_", MODEL="gemini-3.5-flash-lite";
 var messages=[],busy=false,opened=false,includeFinance=false,uid="";
 var style=document.createElement("style");
 style.textContent=`
