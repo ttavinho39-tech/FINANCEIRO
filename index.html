@@ -469,8 +469,22 @@ body{
 <section class="card"><h2>Lançamentos do mês</h2><div id="ex"></div></section>
 </details>
 
+<section class="card" id="recurringCard">
+  <h2>Contas recorrentes</h2><p class="form-help">Cadastre contas mensais e registre cada pagamento quando acontecer.</p>
+  <label for="recName">Conta ou compromisso</label><input id="recName" maxlength="70" placeholder="Ex.: internet, parcela da moto">
+  <div class="two"><div><label for="recValue">Valor (R$)</label><input id="recValue" inputmode="decimal" placeholder="0,00"></div><div><label for="recDay">Dia do vencimento</label><input id="recDay" type="number" min="1" max="31" value="10"></div></div>
+  <label for="recCat">Categoria</label><select id="recCat"></select><button class="go" id="addRecurring">Adicionar conta recorrente</button><div id="recList"></div><p class="msg" id="recMsg" role="status"></p>
+</section>
+<section class="card" id="netWorthCard">
+  <h2>Patrimônio líquido</h2><p class="form-help">Registre bens e dívidas para acompanhar uma estimativa do seu patrimônio.</p>
+  <div class="general-stats"><div><small>Total de bens</small><b id="assetTotal">R$ 0,00</b></div><div><small>Total de dívidas</small><b id="debtTotal">R$ 0,00</b></div><div><small>Patrimônio líquido</small><b id="netTotal">R$ 0,00</b></div></div>
+  <label for="worthName">Descrição</label><input id="worthName" maxlength="60" placeholder="Ex.: Fiat Stilo, moto, financiamento">
+  <div class="seg"><button id="worthAsset" aria-pressed="true">Bem / valor que tenho</button><button id="worthDebt" aria-pressed="false">Dívida / valor que devo</button></div>
+  <label for="worthValue">Valor estimado (R$)</label><input id="worthValue" inputmode="decimal" placeholder="0,00">
+  <button class="go" id="addWorth">Adicionar patrimônio</button><div id="worthList"></div><p class="msg" id="worthMsg" role="status"></p>
+</section>
 <details class="card details-card">
-  <summary>Relatórios e gráficos</summary>
+  <summary>Relatórios e gráficos</summary>\n  <button type="button" class="go" id="exportCsv" style="margin:0 16px 14px;width:calc(100% - 32px)">Exportar lançamentos para CSV</button>
   <div class="details-body">
     <h2>Gastos por categoria</h2><div id="cg"></div>
     <h2 style="margin-top:18px">Comparação mês a mês</h2><div class="bars" id="br"></div>
@@ -635,6 +649,24 @@ function renderMine(){
   while(m<=last&&all.length<36){all.push(m);m=mAdd(m,1)}all=all.slice(-12);
   var mx=Math.max.apply(null,all.map(function(k){return Math.max(tot(k,"e"),tot(k,"g"))}).concat([1]));
   var br=$("br");br.textContent="";
+  // Contas recorrentes e patrimônio: dados permanecem no espaço individual Firebase.
+  var recurring=S.settings&&Array.isArray(S.settings.recurring)?S.settings.recurring:[];
+  var recList=$("recList");recList.textContent="";
+  if(!recurring.length)recList.appendChild(el("p","empty","Nenhuma conta recorrente cadastrada."));
+  recurring.forEach(function(r){
+    var row=el("div","row"),left=el("div"),right=el("div");
+    left.appendChild(el("div",0,r.name));left.appendChild(el("small",0,"Dia "+r.day+" · "+r.cat));
+    right.appendChild(el("span","v",brl.format(r.value)));
+    var launch=el("button","x","Lançar");launch.onclick=function(){if(!currentUser||activePerson!==myPerson){$("recMsg").textContent="Entre no seu espaço para lançar.";return}var date=new Date(),d=date.getFullYear()+"-"+String(date.getMonth()+1).padStart(2,"0")+"-"+String(date.getDate()).padStart(2,"0");S.tx.push(tx(d,r.name,r.cat,S.accounts[0].id,"g",r.value));sel=d.slice(0,7);save();render();$("recMsg").textContent="Conta registrada como gasto."};right.appendChild(launch);
+    var remove=delBtn("Apagar conta recorrente "+r.name,function(){if(!confirm("Remover a conta recorrente "+r.name+"?"))return;S.settings.recurring=recurring.filter(function(x){return x.id!==r.id});save();render()});right.appendChild(remove);
+    row.appendChild(left);row.appendChild(right);recList.appendChild(row);
+  });
+  var worth=S.settings&&Array.isArray(S.settings.worth)?S.settings.worth:[];
+  var assetSum=worth.filter(function(x){return x.type==="asset"}).reduce(function(a,x){return a+x.value},0),debtSum=worth.filter(function(x){return x.type==="debt"}).reduce(function(a,x){return a+x.value},0);
+  $("assetTotal").textContent=brl.format(assetSum);$("debtTotal").textContent=brl.format(debtSum);$("netTotal").textContent=brl.format(assetSum-debtSum);
+  var worthList=$("worthList");worthList.textContent="";
+  if(!worth.length)worthList.appendChild(el("p","empty","Nenhum bem ou dívida registrado."));
+  worth.forEach(function(x){var row=el("div","row"),left=el("div"),right=el("div");left.appendChild(el("div",0,x.name));left.appendChild(el("small",0,x.type==="asset"?"Bem / ativo":"Dívida / passivo"));right.appendChild(el("span","v",brl.format(x.value)));right.appendChild(delBtn("Apagar "+x.name,function(){if(!confirm("Apagar registro "+x.name+"?"))return;S.settings.worth=worth.filter(function(y){return y.id!==x.id});save();render()}));row.appendChild(left);row.appendChild(right);worthList.appendChild(row)});
   // meta mensal salva no mesmo espaço privado do usuário no Firebase
   var goal=S.settings&&S.settings.goal?S.settings.goal:{name:"Meta do mês",target:0};
   $("goalName").value=goal.name||"Meta do mês";$("goalTarget").value=goal.target?String(goal.target).replace(".",","):"";
@@ -652,6 +684,42 @@ function renderMine(){
 }
 function setKind(k){kind=k;$("tg").setAttribute("aria-pressed",k==="g");$("te").setAttribute("aria-pressed",k==="e");$("fc").disabled=k==="e"}
 $("tg").onclick=function(){setKind("g")};$("te").onclick=function(){setKind("e")};
+var worthKind="asset";
+CATS.forEach(function(c){var o=el("option",0,c);o.value=c;$("recCat").appendChild(o)});
+$("addRecurring").onclick=function(){
+  if(!currentUser||activePerson!==myPerson){$("recMsg").textContent="Entre no seu espaço para editar.";return}
+  var name=$("recName").value.trim(),value=num($("recValue").value),day=Number($("recDay").value);
+  if(!name||!value||value<=0||!Number.isInteger(day)||day<1||day>31){$("recMsg").textContent="Preencha nome, valor e dia válido (1 a 31).";return}
+  if(!S.settings)S.settings={};if(!Array.isArray(S.settings.recurring))S.settings.recurring=[];
+  S.settings.recurring.push({id:uid(),name:name,value:value,day:day,cat:$("recCat").value});
+  save();render();$("recName").value="";$("recValue").value="";$("recMsg").textContent="Conta recorrente salva.";
+};
+$("worthAsset").onclick=function(){worthKind="asset";$("worthAsset").setAttribute("aria-pressed","true");$("worthDebt").setAttribute("aria-pressed","false")};
+$("worthDebt").onclick=function(){worthKind="debt";$("worthAsset").setAttribute("aria-pressed","false");$("worthDebt").setAttribute("aria-pressed","true")};
+$("addWorth").onclick=function(){
+  if(!currentUser||activePerson!==myPerson){$("worthMsg").textContent="Entre no seu espaço para editar.";return}
+  var name=$("worthName").value.trim(),value=num($("worthValue").value);
+  if(!name||!value||value<=0){$("worthMsg").textContent="Preencha descrição e valor maior que zero.";return}
+  if(!S.settings)S.settings={};if(!Array.isArray(S.settings.worth))S.settings.worth=[];
+  S.settings.worth.push({id:uid(),name:name,value:value,type:worthKind});save();render();$("worthName").value="";$("worthValue").value="";$("worthMsg").textContent="Registro adicionado.";
+};
+$("exportCsv").onclick=function(){
+  if(!currentUser){status("Entre para exportar seus lançamentos.");return}
+  var rows=[["Data","Descrição","Categoria","Tipo","Valor"]];
+  S.tx.forEach(function(x){rows.push([x.date,x.desc,x.cat,x.type==="e"?"Entrada":"Gasto",Number(x.val).toFixed(2).replace(".",",")])});
+  var csv="\\uFEFF"+rows.map(function(row){return row.map(function(v){return '"'+String(v).replace(/"/g,'""')+'"'}).join(";")}).join("\\r\\n");
+  var blob=new Blob([csv],{type:"text/csv;charset=utf-8;"}),url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download="guri-financas-lancamentos.csv";document.body.appendChild(a);a.click();a.remove();URL.revokeObjectURL(url);status("CSV exportado.");
+};
+function smartCategory(description){
+  var d=String(description||"").toLowerCase().normalize("NFD").replace(/[\\u0300-\\u036f]/g,"");
+  if(/mercado|supermerc|padaria|restaurante|lanch|ifood|comida|acougue|hortifruti/.test(d))return "Alimentação";
+  if(/uber|99|combust|gasolina|etanol|posto|onibus|transporte|estacion|pedagio|moto|carro/.test(d))return "Transporte";
+  if(/aluguel|condominio|agua|energia|luz|internet|telefone|gas\b|casa/.test(d))return "Moradia";
+  if(/farmacia|medic|hospital|consulta|dent|saude|exame/.test(d))return "Saúde";
+  if(/cinema|netflix|spotify|jogo|steam|playstation|ps5|lazer|bar\b|show/.test(d))return "Lazer";
+  if(/curso|escola|faculdade|livro|senai|educacao/.test(d))return "Educação";
+  return "Outros";
+}
 $("saveGoal").onclick=function(){
   if(!currentUser||activePerson!==myPerson){$("goalMsg").textContent="Entre no seu próprio espaço para editar sua meta.";return}
   var target=num($("goalTarget").value),name=$("goalName").value.trim()||"Meta do mês";
@@ -668,7 +736,7 @@ $("sv").onclick=function(){
   if(!v||v<=0){$("fm").textContent="Digite um valor maior que zero.";return}
   if(!d){$("fm").textContent="Escolha a data.";return}
   if(!S.accounts||!S.accounts.length)S.accounts=[{id:"bk",name:"Conta principal",type:"conta",initial:0}];
-  S.tx.push(tx(d,t||(kind==="e"?"Entrada":"Gasto"),kind==="e"?"Entrada":$("fc").value,S.accounts[0].id,kind,v));
+  S.tx.push(tx(d,t||(kind==="e"?"Entrada":"Gasto"),kind==="e"?"Entrada":smartCategory(t)||$("fc").value,S.accounts[0].id,kind,v));
   sel=d.slice(0,7);save();$("fv").value="";$("fx").value="";$("fm").textContent="Lançamento salvo.";render();
 };
 
@@ -1037,7 +1105,7 @@ function commitStatementRows(parsed,msg){
   parsed.forEach(function(item){
     var duplicate=S.tx.some(function(old){return old.date===item.date&&old.desc===item.desc&&old.type===item.type&&Math.abs(Number(old.val)-item.amount)<0.005});
     if(duplicate){ignored++;return}
-    S.tx.push(tx(item.date,item.desc,item.type==="e"?"Entrada":"Outros",S.accounts[0].id,item.type,item.amount));added++;
+    S.tx.push(tx(item.date,item.desc,item.type==="e"?"Entrada":smartCategory(item.desc),S.accounts[0].id,item.type,item.amount));added++;
   });
   if(added){sel=parsed[parsed.length-1].date.slice(0,7);save();render()}
   msg.textContent=added+" lançamento(s) importado(s). "+ignored+" duplicado(s) ignorado(s).";
