@@ -1,0 +1,35 @@
+{
+  "rules": {
+    ".read": false,
+    ".write": false,
+    "userProfiles": {
+      "$uid": {
+        ".read": "auth != null && auth.uid === $uid",
+        ".write": false,
+        ".validate": "newData.hasChildren(['person']) && newData.child('person').isString() && newData.child('person').val().matches(/^(Vareio|Dilo|Cauã|Vieira)$/)"
+      }
+    },
+    "spaces": {
+      "$person": {
+        ".read": "auth != null && root.child('userProfiles').child(auth.uid).child('person').exists()",
+        ".write": "auth != null && root.child('userProfiles').child(auth.uid).child('person').val() === $person",
+        ".validate": "newData.hasChild('accounts')",
+        "accounts": {
+          "$i": {
+            ".validate": "newData.child('id').isString() && newData.child('id').val().length <= 40 && newData.child('name').isString() && newData.child('name').val().length <= 60"
+          }
+        },
+        "tx": {
+          "$i": {
+            ".validate": "newData.hasChildren(['id','date','desc','type','val']) && newData.child('id').isString() && newData.child('id').val().length <= 40 && newData.child('date').isString() && newData.child('date').val().matches(/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/) && newData.child('desc').isString() && newData.child('desc').val().length <= 120 && newData.child('type').isString() && newData.child('type').val().matches(/^(e|g)$/) && (!newData.hasChild('cat') || (newData.child('cat').isString() && newData.child('cat').val().length <= 40)) && (!newData.hasChild('acc') || (newData.child('acc').isString() && newData.child('acc').val().length <= 40)) && (!newData.hasChild('imp') || (newData.child('imp').isString() && newData.child('imp').val().length <= 40)) && ((newData.child('val').isNumber() && newData.child('val').val() >= 0 && newData.child('val').val() < 10000000000) || (newData.child('val').isString() && newData.child('val').val().matches(/^[0-9]{1,10}(\\.[0-9]{1,2})?$/)))"
+          }
+        },
+        "imports": {
+          "$i": {
+            ".validate": "newData.child('id').isString() && newData.child('id').val().length <= 40 && newData.child('at').isString() && newData.child('at').val().length <= 20 && (!newData.hasChild('file') || (newData.child('file').isString() && newData.child('file').val().length <= 80)) && (!newData.hasChild('count') || newData.child('count').isNumber())"
+          }
+        }
+      }
+    }
+  }
+}
