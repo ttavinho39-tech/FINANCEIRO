@@ -446,7 +446,7 @@ body{
 <details class="card details-card" id="statementImport">
   <summary>Importar extrato bancário (grátis)</summary>
   <div class="details-body">
-    <p class="form-help">Importe um extrato em PDF (com texto selecionável), OFX ou CSV baixado no aplicativo do seu banco. Confira se as movimentações foram identificadas corretamente antes de usar os dados. A importação é feita somente no seu espaço; não precisamos da sua senha bancária.</p>
+    <p class="form-help">Importe PDF (com texto selecionável), OFX ou CSV do Inter, Mercado Pago, PicPay, Itaú, Bradesco ou Nubank. Para melhor reconhecimento, prefira OFX ou CSV quando o banco oferecer. Confira as movimentações antes de salvar. A leitura é feita no seu navegador; nunca informe sua senha bancária aqui.</p>
     <label for="statementFile">Arquivo PDF, OFX ou CSV</label>
     <input id="statementFile" type="file" accept=".pdf,.ofx,.csv,application/pdf,text/csv,application/x-ofx">
     <button type="button" class="go" id="importStatement">Importar lançamentos</button>
@@ -915,8 +915,8 @@ function statementTransactions(text,fileName){
 }
 function classifyPdfStatementLine(line){
   var lower=line.toLowerCase();
-  if(/\b(credito|crédito|recebido|recebimento|deposito|depósito|salario|salário|estorno|cashback|rendimento|entrada)\b/.test(lower)||/\b(c)\s*$/.test(lower))return "e";
-  if(/\b(debito|débito|compra|pagamento|saque|tarifa|anuidade|enviado|envio|pix\s+realizado|transferencia\s+enviada|transferência\s+enviada|boleto)\b/.test(lower)||/\b(d)\s*$/.test(lower))return "g";
+  if(/\b(credito|crédito|recebido|recebimento|pix recebido|transferencia recebida|transferência recebida|deposito|depósito|salario|salário|estorno|cashback|rendimento|entrada)\b/.test(lower)||/\b(c)\s*$/.test(lower))return "e";
+  if(/\b(debito|débito|compra|pagamento|saque|tarifa|anuidade|enviado|envio|pix\s+realizado|pix\s+enviado|transferencia\s+enviada|transferência\s+enviada|boleto)\b/.test(lower)||/\b(d)\s*$/.test(lower))return "g";
   return "";
 }
 function pdfStatementTransactions(text){
@@ -941,6 +941,9 @@ function pdfStatementTransactions(text){
     var normalized=rawAmount.replace(/R\$|\s/g,"").replace(/\./g,"").replace(",",".");
     var signed=parseFloat(normalized);
     if(!isFinite(signed)||signed===0)return;
+    var direction=classifyPdfStatementLine(joined);
+    if(direction==="g")signed=-Math.abs(signed);
+    else if(direction==="e")signed=Math.abs(signed);
     var desc=joined.replace(moneyRe," ").replace(/\b\d{10,16}\b/g," ").replace(/\s+/g," ").trim();
     desc=desc.replace(/^(?:data\s+descri[cç][aã]o\s+)?/i,"").trim();
     // Movimentações entre conta e cofrinho são transferências internas, não receitas/despesas.
