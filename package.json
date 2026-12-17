@@ -1,0 +1,10 @@
+{
+  "name": "us-guri-financas",
+  "private": true,
+  "scripts": {
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "typescript": "^5.8.2"
+  }
+}
