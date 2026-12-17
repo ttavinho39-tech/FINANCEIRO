@@ -5,7 +5,9 @@
 - O repositório **não tinha arquivo de regras**. O README admite que a visão de grupo lê o espaço de todos.
 - Estrutura: `userProfiles/<uid> = { person }` e `spaces/<pessoa> = { accounts, tx, settings, imports... }`.
 
-## Regras entregues (`database.rules.json`) — por padrão **estritas**
+## Proposta de regras no ZIP — ainda NÃO aprovada nem aplicada
+
+Os arquivos `database.rules.json` e `database.rules.grupo-leitura.json` foram deixados fora desta integração até serem validados. Não copie nem publique regras sem revisar os pontos abaixo. O ZIP original contém duas propostas, mas elas não foram testadas no emulador.
 - Tudo negado por padrão.
 - `userProfiles/<uid>`: o usuário só **lê** o próprio; **ninguém grava pelo app** (o vínculo uid→pessoa é feito por você no console).
 - `spaces/<pessoa>`: lê e grava **somente** quem tem `userProfiles/<seu uid>/person` igual a `<pessoa>`.
