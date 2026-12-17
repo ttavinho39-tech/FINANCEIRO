@@ -28,7 +28,7 @@ Os testes usam somente dados fictícios. O importador não foi validado com extr
 A configuração do Firebase no front-end é pública por natureza; a proteção dos dados depende das regras corretas do Realtime Database e do controle de acesso.
 
 ## Notificações no celular
-A arquitetura e os custos de notificações push estão documentados em `docs/NOTIFICACOES-PUSH.md`. O envio push com o app fechado ainda não está ativo: exige FCM configurado e um backend confiável. Cloud Functions exige plano Blaze; nenhuma cobrança ou credencial foi ativada.
+A central de avisos locais observa novos lançamentos dos outros integrantes enquanto a dashboard está aberta; pode exibir alertas do aparelho mediante permissão. O histórico é local ao dispositivo e não há entrega quando a página está fechada/suspensa. Consulte `docs/NOTIFICACOES-PUSH.md`. Nenhum faturamento foi ativado.
 
 ## Integrações externas
 Open Finance e WhatsApp **não estão implementados**. Consulte `docs/INTEGRACOES.md`: ambos exigem backend e credenciais, e podem gerar custos.
