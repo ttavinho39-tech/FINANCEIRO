@@ -1,34 +1,35 @@
-name: Temporary ZIP inspection
-on: push
+name: Temporary ZIP extraction
+on:
+  push:
+    branches: [temp/inspect-claude-zip]
 jobs:
-  inspect:
+  extract:
+    if: "!contains(github.event.head_commit.message, 'Extract Claude package')"
     runs-on: ubuntu-latest
     permissions:
-      contents: read
+      contents: write
     steps:
       - uses: actions/checkout@v4
-      - name: Inspect archive without executing contents
+      - name: Extract package into review folder
         run: |
           python - <<'PY'
-          import zipfile, io, os
-          outer = "files (1).zip"
-          def inspect(data, label, depth=0):
-              if depth > 3:
-                  print("MAX NESTING:", label); return
-              try:
-                  z = zipfile.ZipFile(io.BytesIO(data))
-              except Exception as e:
-                  print("NOT ZIP:", label, repr(e)); return
+          import zipfile
+          with zipfile.ZipFile("files (1).zip") as outer:
+              nested = outer.read("guri-financas-fase1.zip")
+          import io
+          with zipfile.ZipFile(io.BytesIO(nested)) as z:
               for info in z.infolist():
                   if info.is_dir(): continue
-                  print("\\n===== FILE:", label + "!" + info.filename, "SIZE:", info.file_size, "=====")
-                  raw = z.read(info)
-                  if info.filename.lower().endswith(".zip"):
-                      inspect(raw, label + "!" + info.filename, depth+1)
-                  elif info.file_size <= 180000 and (info.filename.lower().endswith((".md",".txt",".js",".html",".json",".css",".yml",".yaml",".xml",".csv")) or "/" not in info.filename):
-                      try: print(raw.decode("utf-8"))
-                      except UnicodeDecodeError: print("[binary file]")
-                  else:
-                      print("[omitted: binary or large file]")
-          with open(outer, "rb") as f: inspect(f.read(), outer)
+                  name = info.filename
+                  if not name.startswith("guri-pkg/") or ".." in name.split("/"):
+                      raise SystemExit("Unexpected path: " + name)
+                  target = ".claude-review/" + name[len("guri-pkg/"):]
+                  import os
+                  os.makedirs(os.path.dirname(target) or ".", exist_ok=True)
+                  with open(target, "wb") as f: f.write(z.read(info))
           PY
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add .claude-review
+          git commit -m "Extract Claude package for review"
+          git push
