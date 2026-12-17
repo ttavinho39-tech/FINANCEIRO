@@ -450,8 +450,8 @@ body{
 <div class="tabs" id="tb" role="tablist"></div>
 <aside class="activity-toast" id="activityToast" hidden role="status" aria-live="polite"><div class="activity-toast-copy"><strong id="activityToastTitle">Novo lançamento</strong><span id="activityToastBody"></span></div><button id="activityToastOpen" type="button">Ver</button><button id="activityToastClose" type="button" aria-label="Fechar aviso">×</button></aside>
 <section class="notification-panel" id="notificationPanel" hidden aria-label="Central de notificações">
-  <div class="notification-head"><h2>Notificações</h2><div class="notification-actions"><button id="enableBrowserAlerts" type="button">Ativar avisos do celular</button><button id="markNotificationsRead" type="button">Marcar como lidas</button><button id="clearNotifications" type="button">Limpar</button></div></div>
-  <p class="notification-help" id="notificationHelp">Avisos de novos lançamentos dos outros integrantes enquanto esta dashboard estiver aberta. O histórico fica salvo somente neste aparelho.</p>
+  <div class="notification-head"><h2>Notificações</h2><div class="notification-actions"><button id="installAppButton" type="button" hidden>Instalar no celular</button><button id="enableBrowserAlerts" type="button">Ativar avisos do celular</button><button id="markNotificationsRead" type="button">Marcar como lidas</button><button id="clearNotifications" type="button">Limpar</button></div></div>
+  <p class="notification-help" id="installHelp">Para testar como aplicativo, instale esta dashboard na tela inicial. No Android, use Chrome; no iPhone, abra no Safari e use Compartilhar → Adicionar à Tela de Início.</p>\n  <p class="notification-help" id="notificationHelp">Os avisos em tempo real funcionam enquanto a dashboard está aberta. O histórico fica salvo somente neste aparelho; não há envio com o app fechado.</p>
   <div class="notification-list" id="notificationList"><p class="notification-empty">Nenhuma notificação por enquanto.</p></div>
 </section>
 <div id="mine">
@@ -956,6 +956,39 @@ function activityArray(value){
   if(Array.isArray(value))return value.filter(Boolean);
   if(value&&typeof value==="object")return Object.keys(value).map(function(k){return value[k]}).filter(Boolean);
   return [];
+}
+/* Instalação do app no celular (PWA). Não exige loja nem cobrança. */
+var deferredInstallPrompt=null;
+var installButton=$("installAppButton");
+var installHelp=$("installHelp");
+window.addEventListener("beforeinstallprompt",function(event){
+  event.preventDefault();
+  deferredInstallPrompt=event;
+  if(installButton)installButton.hidden=false;
+});
+window.addEventListener("appinstalled",function(){
+  deferredInstallPrompt=null;
+  if(installButton)installButton.hidden=true;
+  if(installHelp)installHelp.textContent="Guri Finanças instalado neste aparelho.";
+});
+if(installButton){
+  installButton.addEventListener("click",function(){
+    if(deferredInstallPrompt){
+      deferredInstallPrompt.prompt();
+      deferredInstallPrompt.userChoice.then(function(choice){
+        if(choice&&choice.outcome==="accepted")installButton.hidden=true;
+        deferredInstallPrompt=null;
+      }).catch(function(){deferredInstallPrompt=null;});
+      return;
+    }
+    if(window.matchMedia&&window.matchMedia("(display-mode: standalone)").matches){
+      installHelp.textContent="O Guri Finanças já está instalado como aplicativo.";
+    }else if(/iphone|ipad|ipod/i.test(navigator.userAgent)){
+      installHelp.textContent="No Safari: toque em Compartilhar e depois em Adicionar à Tela de Início.";
+    }else{
+      installHelp.textContent="No Chrome: abra o menu ⋮ e escolha Instalar app ou Adicionar à tela inicial. Use HTTPS.";
+    }
+  });
 }
 function browserActivityAlert(item){
   if(!currentUser||localStorage.getItem("guri-browser-alerts-"+currentUser.uid)!=="1")return;
