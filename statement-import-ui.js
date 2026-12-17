@@ -158,7 +158,17 @@
       showPreview(parsed, file.name);
     }).catch(function (e) { m.textContent = (e && e.message) || "Não foi possível ler esse arquivo."; });
   }
-  $("importStatement").onclick = onImport;
+  // Exposição controlada para o botão de fallback da página.
+  window.GuriImportRun = onImport;
+  var importButton = $("importStatement");
+  if (importButton) {
+    importButton.type = "button";
+    importButton.addEventListener("click", function (ev) {
+      ev.preventDefault();
+      try { onImport(); }
+      catch (err) { msgEl().textContent = "Falha ao iniciar a importação: " + (err && err.message ? err.message : String(err)); }
+    });
+  }
 
   // ---------- Histórico e desfazer ----------
   function renderHistory() {
