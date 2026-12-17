@@ -487,6 +487,7 @@ body{
 <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-database-compat.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
 <script>
 // PREENCHER com a configuração do seu projeto Firebase quando ele for criado.
 var firebaseConfig = {
@@ -970,9 +971,34 @@ async function extractPdfStatementText(file){
       all.push(groups[y].sort(function(a,b){return a.x-b.x}).map(function(x){return x.text}).join(" "));
     });
   }
-  var text=all.join("\n");
-  if(text.replace(/\s/g,"").length<30)throw new Error("Esse PDF parece ser uma digitalização/imagem, sem texto selecionável.");
-  return text;
+  var nativeText=all.join("\n");
+  if(nativeText.replace(/\s/g,"").length>=30)return nativeText;
+  if(!window.Tesseract)throw new Error("Este PDF parece digitalizado. O OCR não carregou; confira sua conexão e tente novamente.");
+  var worker=null,ocrPages=[];
+  try{
+    worker=await Tesseract.createWorker("por",1,{logger:function(info){
+      if(info.status==="recognizing text")$("importMsg").textContent="OCR lendo página "+(ocrPages.length+1)+" de "+Math.min(pdf.numPages,20)+"...";
+    }});
+    var limit=Math.min(pdf.numPages,20);
+    for(var n=1;n<=limit;n++){
+      $("importMsg").textContent="Reconhecendo texto da página "+n+" de "+limit+"...";
+      var pg=await pdf.getPage(n),viewport=pg.getViewport({scale:1.8});
+      var canvas=document.createElement("canvas"),ctx=canvas.getContext("2d");
+      canvas.width=Math.ceil(viewport.width);canvas.height=Math.ceil(viewport.height);
+      await pg.render({canvasContext:ctx,viewport:viewport}).promise;
+      var result=await worker.recognize(canvas);
+      if(result&&result.data&&result.data.text)ocrPages.push(result.data.text);
+      canvas.width=0;canvas.height=0;
+    }
+  }catch(err){
+    throw new Error("Não consegui aplicar OCR neste PDF: "+(err.message||"erro de leitura"));
+  }finally{
+    if(worker)await worker.terminate();
+  }
+  var ocrText=ocrPages.join("\n");
+  if(ocrText.replace(/\s/g,"").length<30)throw new Error("Não consegui reconhecer texto suficiente. Tente baixar o extrato em OFX ou CSV no aplicativo do banco.");
+  if(pdf.numPages>20)ocrText+="\n\n[OCR limitado às primeiras 20 páginas.]";
+  return ocrText;
 }
 async function readPdfStatement(file){
   return pdfStatementTransactions(await extractPdfStatementText(file));
