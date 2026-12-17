@@ -233,6 +233,7 @@
     var idRe = /\b\d{10,16}\b/;
     var dateRe = /\b\d{2}[-/]\d{2}[-/]\d{4}\b/;
     var moneyRe = /(?:[-−–]\s*)?(?:R\$\s*)?(?:[-−–]\s*)?\d{1,3}(?:\.\d{3})*,\d{2}(?:\s*[-−–])?(?:\s+[DC]\b)?|(?:[-−–]\s*)?(?:R\$\s*)?\d+,\d{2}(?:\s*[-−–])?(?:\s+[DC]\b)?/g;
+    var moneyLineRe = /(?:[-−–]\s*)?(?:R\$\s*)?(?:[-−–]\s*)?\d{1,3}(?:\.\d{3})*,\d{2}(?:\s*[-−–])?(?:\s+[DC]\b)?|(?:[-−–]\s*)?(?:R\$\s*)?\d+,\d{2}(?:\s*[-−–])?(?:\s+[DC]\b)?/;
     var prefixRe = /^(PIX|PAGAMENTO|TRANSFER[EÊ]NCIA|RENDIMENTOS?|DINHEIRO|SAQUE|REEMBOLSO|ESTORNO|DEP[ÓO]SITO|TED|DOC|COMPRA|TARIFA|CR[EÉ]DITO|D[EÉ]BITO)\b/i;
     function cleanLine(s) {
       return String(s || "").replace(dateRe, " ").replace(idRe, " ").replace(moneyRe, " ").replace(/\s+/g, " ").trim();
@@ -266,7 +267,7 @@
       var middle = cleanLine(line);
       if (middle) parts.push(middle);
       if (i + 1 < lines.length && !idRe.test(lines[i + 1]) && !dateRe.test(lines[i + 1]) &&
-          !moneyRe.test(lines[i + 1]) && !prefixRe.test(lines[i + 1]) &&
+          !moneyLineRe.test(lines[i + 1]) && !prefixRe.test(lines[i + 1]) &&
           !/^(?:\d+\s*\/\s*\d+|data\s+descri|saldo|total|extrato|página|pagina|data de geração)/i.test(lines[i + 1])) {
         parts.push(lines[i + 1]);
       }
