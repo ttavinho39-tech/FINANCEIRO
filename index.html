@@ -808,34 +808,109 @@ function parseStatementDate(raw){
   if(m){var y=m[3].length===2?"20"+m[3]:m[3];return y+"-"+String(m[2]).padStart(2,"0")+"-"+String(m[1]).padStart(2,"0")}
   return "";
 }
+function normalizeStatementHeader(value){
+  return String(value||"").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[^a-z0-9]/g,"");
+}
+function parseStatementMoney(value){
+  var raw=String(value==null?"":value).trim();
+  if(!raw||/^(--|—|n\/?a)$/i.test(raw))return null;
+  var negative=/^\(.*\)$/.test(raw)||/^-/.test(raw)||/\b(d|deb|debit|saida|saída)\s*$/i.test(raw);
+  raw=raw.replace(/[()]/g,"").replace(/R\$\s*/gi,"").replace(/\s/g,"").replace(/[^\d,.-]/g,"");
+  if(!raw||!/\d/.test(raw))return null;
+  if(raw.indexOf(",")>=0&&raw.indexOf(".")>=0){
+    if(raw.lastIndexOf(",")>raw.lastIndexOf("."))raw=raw.replace(/\./g,"").replace(",",".");
+    else raw=raw.replace(/,/g,"");
+  }else if(raw.indexOf(",")>=0)raw=raw.replace(/\./g,"").replace(",",".");
+  var n=Number(raw);
+  if(!isFinite(n))return null;
+  return negative?-Math.abs(n):n;
+}
 function statementTransactions(text,fileName){
-  var rows=[],isOfx=/\.ofx$/i.test(fileName)||/<OFX[\s>]/i.test(text);
+  var rows=[],source=String(text||"").replace(/^\uFEFF/,"");
+  var isOfx=/\.ofx$/i.test(fileName)||/<OFX[\s>]/i.test(source);
   if(isOfx){
-    var blocks=text.match(/<STMTTRN>[\s\S]*?(?=<STMTTRN>|<\/BANKTRANLIST>|$)/gi)||[];
+    var blocks=source.match(/<STMTTRN>[\s\S]*?(?=<STMTTRN>|<\/BANKTRANLIST>|$)/gi)||[];
     blocks.forEach(function(block){
-      function tag(name){var m=block.match(new RegExp("<"+name+">([^<\r\n]+)","i"));return m?m[1].trim():""}
-      var amount=parseFloat(tag("TRNAMT").replace(",","."));
+      function tag(name){var m=block.match(new RegExp("<"+name+">([^<\\r\\n]+)","i"));return m?m[1].trim():""}
+      var amount=parseStatementMoney(tag("TRNAMT"));
       var dateRaw=tag("DTPOSTED"),date=parseStatementDate(dateRaw.slice(0,8).replace(/^(\d{4})(\d{2})(\d{2})$/,"$1-$2-$3"));
       var desc=tag("NAME")||tag("MEMO")||tag("TRNTYPE")||"Movimentação bancária";
-      if(date&&isFinite(amount)&&amount!==0)rows.push({date:date,desc:desc,amount:Math.abs(amount),type:amount>0?"e":"g"});
+      if(date&&amount!==null&&amount!==0)rows.push({date:date,desc:desc,amount:Math.abs(amount),type:amount>0?"e":"g"});
     });
+    if(!rows.length)throw new Error("O arquivo OFX foi aberto, mas não encontrei transações STMTTRN com data e valor.");
     return rows;
   }
-  var lines=text.replace(/^\uFEFF/,"").split(/\r?\n/).filter(function(x){return x.trim()});
+  var lines=source.split(/\r?\n/).filter(function(x){return x.trim()});
   if(lines.length<2)throw new Error("O CSV está vazio ou não tem linhas de movimentações.");
-  var first=lines[0],delims=[",",";","\t"],delimiter=delims.sort(function(a,b){return csvCells(first,b).length-csvCells(first,a).length})[0];
-  var headers=csvCells(first,delimiter).map(function(x){return x.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[^a-z0-9]/g,"")});
-  function idx(names){for(var i=0;i<names.length;i++){var n=headers.indexOf(names[i]);if(n>=0)return n}return -1}
-  var dateIdx=idx(["data","date","datamovimento","posteddate"]),descIdx=idx(["descricao","historico","description","memo","lancamento","estabelecimento"]),valueIdx=idx(["valor","value","amount","valordocumento"]),typeIdx=idx(["tipo","type","natureza","operacao"]);
-  if(dateIdx<0||valueIdx<0)throw new Error("Não encontrei as colunas de data e valor. Use um CSV com cabeçalhos Data, Descrição e Valor.");
-  lines.slice(1).forEach(function(line){
-    var c=csvCells(line,delimiter),date=parseStatementDate(c[dateIdx]),raw=String(c[valueIdx]||"").replace(/R\$\s*/g,"").replace(/\s/g,"").replace(/\.(?=\d{3}(?:\D|$))/g,"").replace(",",".");
-    var amount=parseFloat(raw),typeText=typeIdx>=0?String(c[typeIdx]||"").toLowerCase():"";
-    if(!date||!isFinite(amount)||amount===0)return;
-    var isIncome=/credito|entrada|receita|deposit|income|credit/.test(typeText)||(!typeText&&amount>0);
-    if(/debito|saida|despesa|pagamento|debit|expense/.test(typeText))isIncome=false;
-    rows.push({date:date,desc:(descIdx>=0&&c[descIdx])||"Movimentação bancária",amount:Math.abs(amount),type:isIncome?"e":"g"});
+  var delimiters=[",",";","\t"],delimiter=",",best=-1;
+  lines.slice(0,12).forEach(function(line){
+    delimiters.forEach(function(d){
+      var count=csvCells(line,d).length;
+      if(count>best){best=count;delimiter=d}
+    });
   });
+  var headerRow=-1,headers=[];
+  for(var h=0;h<Math.min(lines.length,15);h++){
+    var candidate=csvCells(lines[h],delimiter).map(normalizeStatementHeader);
+    var hasDate=candidate.some(function(x){return /^(data|date|createdat|createddate|transactiondate|settlementdate|posteddate|datatransacao|datamovimento|datahora)$/.test(x)});
+    var hasAmount=candidate.some(function(x){return /^(valor|value|amount|transactionamount|settlementnetamount|netamount|valorliquido|valordatransacao|valortransacao|credit|credito|debit|debito|entrada|saida)$/.test(x)});
+    if(hasDate&&hasAmount){headerRow=h;headers=candidate;break}
+  }
+  if(headerRow<0)throw new Error("Não identifiquei o cabeçalho do CSV. Procure as colunas de data e valor; bancos podem incluir linhas de título antes da tabela.");
+  function idx(names){
+    for(var i=0;i<names.length;i++){var n=headers.indexOf(names[i]);if(n>=0)return n}
+    return -1;
+  }
+  function idxLike(patterns){
+    for(var i=0;i<headers.length;i++)if(patterns.some(function(re){return re.test(headers[i])}))return i;
+    return -1;
+  }
+  var dateIdx=idx(["data","date","datamovimento","posteddate","createdat","createddate","transactiondate","settlementdate","datatransacao","datahora"]);
+  var descIdx=idx(["descricao","historico","description","memo","lancamento","estabelecimento","title","name","counterpartyname","merchant","beneficiary","payername","detalhe","detalhes","historico1"]);
+  var valueIdx=idx(["valor","value","amount","valordocumento","transactionamount","settlementnetamount","netamount","valorliquido","valordatransacao","valortransacao","valorbruto"]);
+  var typeIdx=idx(["tipo","type","natureza","operacao","transactiontype","tipotransacao","operation","direction","debitcredit","creditdebit"]);
+  var statusIdx=idx(["status","situacao","situacaooperacao","transactionstatus"]);
+  var creditIdx=idx(["credito","credit","entrada","creditamount","valorcredito"]);
+  var debitIdx=idx(["debito","debit","saida","debitamount","valordebito"]);
+  if(dateIdx<0)dateIdx=idxLike([/data/,/date/]);
+  if(valueIdx<0)valueIdx=idxLike([/valor/,/amount/,/settlementnet/]);
+  if(descIdx<0)descIdx=idxLike([/descri/,/histor/,/memo/,/title/,/merchant/,/estabelec/,/counterparty/]);
+  if(typeIdx<0)typeIdx=idxLike([/tipo/,/type/,/natureza/,/operacao/,/direction/]);
+  if(statusIdx<0)statusIdx=idxLike([/status/,/situacao/]);
+  var bank=/inter/i.test(fileName)?"Inter":/mercado.?pago|mercadopago/i.test(fileName)?"Mercado Pago":/picpay/i.test(fileName)?"PicPay":/itau|ita[uú]/i.test(fileName)?"Itaú":/bradesco/i.test(fileName)?"Bradesco":/nubank|nu.?bank/i.test(fileName)?"Nubank":"";
+  var body=lines.slice(headerRow+1);
+  body.forEach(function(line){
+    var c=csvCells(line,delimiter),date=parseStatementDate(c[dateIdx]);
+    if(!date)return;
+    var typeText=typeIdx>=0?String(c[typeIdx]||"").toLowerCase():"";
+    var statusText=statusIdx>=0?String(c[statusIdx]||"").toLowerCase():"";
+    if(/cancelad|recusad|rejeitad|estornad|pendente|em analise|em análise|void|canceled|cancelled|rejected|pending/.test(statusText))return;
+    var amount=null;
+    if(creditIdx>=0||debitIdx>=0){
+      var cr=creditIdx>=0?parseStatementMoney(c[creditIdx]):null;
+      var dbt=debitIdx>=0?parseStatementMoney(c[debitIdx]):null;
+      if(cr!==null&&cr!==0)amount=Math.abs(cr);
+      else if(dbt!==null&&dbt!==0)amount=-Math.abs(dbt);
+    }
+    if(amount===null&&valueIdx>=0)amount=parseStatementMoney(c[valueIdx]);
+    if(amount===null||amount===0)return;
+    var description=descIdx>=0?String(c[descIdx]||"").trim():"";
+    if(!description){
+      var fallback=c.filter(function(v,i){return i!==dateIdx&&i!==valueIdx&&String(v||"").trim()}).slice(0,2);
+      description=fallback.join(" · ");
+    }
+    if(!description)description=bank?"Movimentação "+bank:"Movimentação bancária";
+    var incomeWords=/credito|credit|entrada|receb|deposit|cashback|rendimento|settlement|income|pix recebido|transferencia recebida/.test(typeText);
+    var expenseWords=/debito|debit|saida|despesa|pagamento|compra|withdrawal|payout|refund|expense|pix enviado|transferencia enviada|saque/.test(typeText);
+    var income=amount>0;
+    if(expenseWords&&!incomeWords)income=false;
+    else if(incomeWords&&!expenseWords)income=true;
+    rows.push({date:date,desc:description.slice(0,120),amount:Math.abs(amount),type:income?"e":"g"});
+  });
+  if(!rows.length){
+    var sample=csvCells(lines[headerRow],delimiter).slice(0,8).join(", ");
+    throw new Error("Reconheci o CSV"+(bank?" do "+bank:"")+", mas não encontrei linhas válidas. Cabeçalho lido: "+sample+". Confira se o arquivo contém movimentações concluídas.");
+  }
   return rows;
 }
 function classifyPdfStatementLine(line){
