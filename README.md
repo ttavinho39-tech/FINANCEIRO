@@ -35,3 +35,7 @@ Open Finance e WhatsApp **não estão implementados**. Consulte `docs/INTEGRACOE
 
 ## Publicação e rollback
 Esta branch é uma proposta para revisão. A dashboard publicada continua na `main`; só publique depois de revisar o diff, testar os quatro logins e aprovar as regras de segurança. Para reverter uma futura integração, prefira `git revert <commit>` e atualize a versão do cache em `sw.js`.
+
+
+## Assistente IA
+O chat integrado usa uma chave Gemini pessoal, mantida apenas na sessão do navegador. A opção de contexto financeiro é desligada por padrão e, quando ativada, compartilha apenas um resumo do espaço pessoal com o Gemini. Não há faturamento automático nem integração com Firebase para IA. Veja [docs/ASSISTENTE-IA.md](docs/ASSISTENTE-IA.md) para ativação, limites e privacidade.
