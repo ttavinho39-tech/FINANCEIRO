@@ -60,3 +60,11 @@ As cores pertencem ao perfil ativo e devem aparecer em acentos visuais, cabeçal
 
 ## Próximo teste recomendado
 Abrir dashboard em mobile e desktop e alternar Vieira/Cauã/Dilo/Vareio; conferir se cada perfil colore seus próprios acentos e se o tema não fica preso ao roxo. Verificar PWA/cache após deploy Pages. Testes visuais ainda precisam ser feitos.
+
+
+## Atualização 17/12/2026 — simplificação intuitiva
+- Ajuste adicional de espaçamento, tamanhos, navegação, tabs e cartões para reduzir ruído visual e facilitar uso mobile.
+- Prioridade visual: mês, seleção de integrante, saldo/resumo, lançamento e histórico; ferramentas extras seguem agrupadas.
+- Tema futurista preto/grafite preservado; cores individuais continuam controladas por `applyTheme()` e `--accent` (Vieira vermelho, Cauã azul, Dilo verde, Vareio roxo). Login neutro.
+- Alteração em CSS no fim do `index.html`, sem mudanças em dados, lógica ou Firebase.
+- PR #8: ajuste de usabilidade visual; teste visual e deploy live ainda devem ser confirmados.
