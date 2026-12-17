@@ -370,6 +370,32 @@ body{
 }
 .go:active,.login-card button:active{box-shadow:none!important}
 
+
+/* Correção final de identidade: remove qualquer vermelho fixo do cabeçalho
+   e deixa os detalhes de destaque acompanharem o perfil conectado. */
+.top h1{
+  color:#f1f3f5!important;
+  text-shadow:2px 2px 0 #39434d,4px 4px 0 #050607!important;
+}
+.top h1 span,.login-brand span{
+  color:var(--accent)!important;
+  text-shadow:2px 2px 0 color-mix(in srgb,var(--accent) 55%,#111)!important;
+}
+.brand-kicker{color:var(--accent)!important}
+.top{border-bottom:1px solid #303943!important}
+.top:after{display:none!important;content:none!important}
+.hero,#mine>.hero{
+  border-left:5px solid var(--accent)!important;
+  box-shadow:0 12px 28px #0005!important;
+}
+.tabs button{
+  border-left:3px solid var(--person-color)!important;
+}
+.tabs button[aria-selected="true"]{
+  border-left-color:var(--person-color)!important;
+}
+.login-brand span{color:#cbd2d9!important;text-shadow:none!important}
+
 </style>
 </head>
 <body>
