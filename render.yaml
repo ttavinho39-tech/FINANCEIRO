@@ -1,0 +1,13 @@
+services:
+  - type: web
+    name: us-guri-statement-reader
+    runtime: docker
+    plan: free
+    dockerfilePath: ./services/statement-reader/Dockerfile
+    dockerContext: ./services/statement-reader
+    healthCheckPath: /health
+    envVars:
+      - key: CORS_ORIGINS
+        sync: false
+      - key: STATEMENT_READER_API_KEY
+        sync: false
