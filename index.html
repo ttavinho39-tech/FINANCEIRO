@@ -1643,8 +1643,19 @@ if ("serviceWorker" in navigator && location.protocol === "https:") {
 }
 </script>
 
-<script src="statement-importer.js?v=27"></script>
-<script src="statement-import-ui.js?v=27"></script>
+<script src="statement-importer.js?v=28"></script>
+<script src="statement-import-ui.js?v=28"></script>
+<script>
+(function(){
+  var b=document.getElementById("importStatement"),m=document.getElementById("importMsg");
+  if(!b||!m)return;
+  b.addEventListener("click",function(){
+    if(typeof window.GuriImportRun!=="function"){
+      m.textContent="O módulo de importação não foi carregado. Recarregue a página com a internet ativa. Se persistir, avise o administrador.";
+    }
+  },true);
+})();
+</script>
 <script src="guri-assistant.js"></script>
 
 <script>
