@@ -55,7 +55,7 @@
   function showPreview(parsed, fileName) {
     current = { parsed: parsed, file: fileName };
     var rows = parsed.rows;
-    rows.forEach(function (r) { r.on = !r.duplicate && !r.internal && r.type !== "?" && !(r.type === "g" && Number(r.amount) >= 1000); if (r.type === "g" && Number(r.amount) >= 1000) { r.review = true; r.note = "Valor alto: confira se o leitor não capturou o saldo/total do extrato."; } });
+    rows.forEach(function (r) { r.on = !r.duplicate && !r.internal && !r.review && r.type !== "?" && !(r.type === "g" && Number(r.amount) >= 1000); if (r.type === "g" && Number(r.amount) >= 1000) { r.review = true; r.note = "Valor alto: confira se o leitor não capturou o saldo/total do extrato."; } });
     host.hidden = false; host.textContent = "";
     host.appendChild(h("h3", 0, "Prévia da importação" + (parsed.bank.name ? " · " + parsed.bank.name : "") + " · " + parsed.format));
     var sum = h("div", "gi-sum"); host.appendChild(sum);
