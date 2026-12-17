@@ -107,6 +107,31 @@ test("Mercado Pago PDF: descrição antes da data não contamina a movimentaçã
   assert.ok(/Pagamento de fatura Cartão/.test(r.rows[1].desc));
 });
 
+
+test("Mercado Pago: fatura de cartão, parcela de empréstimo e saque exigem conferência", () => {
+  const pdf = [
+    "Mercado Pago",
+    "Pagamento de fatura Cartão",
+    "06-11-2026 188117316612 R$ -730,60 R$ 1.022,57",
+    "de crédito",
+    "Pagamento de parcela",
+    "06-11-2026 188117372786 R$ -264,45 R$ 758,12",
+    "Empréstimos Mercado Pago",
+    "Saque Caixa eletrônico",
+    "19-11-2026 190603007888 R$ -400,00 R$ 202,37",
+    "Reembolso Compra garantida",
+    "20-11-2026 189485024261 R$ 33,00 R$ 229,47",
+    "30-11-2026 Rendimentos 1753867957234 R$ 0,07 R$ 51,27"
+  ].join("\n");
+  const r = G.parseStatement(pdf, "mercado-pago.pdf", { year: 2026 });
+  assert.strictEqual(r.rows.length, 5);
+  assert.ok(r.rows[0].review && /Fatura de cartão/.test(r.rows[0].note));
+  assert.ok(r.rows[1].review && /empréstimo/.test(r.rows[1].note));
+  assert.ok(r.rows[2].review && /Saque em dinheiro/.test(r.rows[2].note));
+  assert.strictEqual(r.rows[3].type, "e");
+  assert.strictEqual(r.rows[4].type, "e");
+});
+
 console.log("CSV");
 test("Bradesco ; com título antes do cabeçalho e colunas crédito/débito/saldo", () => {
   const csv = "Extrato Conta Corrente\nData;Histórico;Docto.;Crédito (R$);Débito (R$);Saldo (R$)\n05/01/2025;PIX ENVIADO;123;;120,00;880,00\n06/01/2025;SALARIO;124;3.000,00;;3.880,00\nSaldo final;;;;;3.880,00";
