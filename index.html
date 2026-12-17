@@ -513,6 +513,50 @@ footer{font-size:.72rem}
  #mine>.card,#mine>details.card{padding:15px}
 }
 
+
+/* Futurista minimalista: navegação clara, ações primárias e acento dinâmico por pessoa */
+body{background:radial-gradient(ellipse at 50% -22%,#1b2733 0%,#0b0d10 52%);color:var(--ink)}
+main{max-width:1080px;padding:22px 18px 42px}
+.top{border-bottom:1px solid var(--line);padding-bottom:14px;margin-bottom:16px}
+.top h1{font-size:clamp(1.2rem,3.6vw,1.9rem);letter-spacing:-.025em}
+.top .sub{font-size:.78rem;color:#9ca8b4}
+#logout{background:#1c242d;border:1px solid #34404c;border-radius:10px;padding:8px 12px}
+.nav{justify-content:flex-start;gap:10px;margin-bottom:14px}
+.nav button{width:38px;height:38px;border-radius:10px;background:#151c23;border-color:#303a45}
+.nav b{font:700 .98rem var(--body);min-width:125px;text-align:center;color:#dce4eb}
+.tabs{grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-bottom:16px}
+.tabs button{min-height:58px;padding:9px 12px;border-radius:11px;border:1px solid #2c3742;border-left:3px solid var(--person-color);background:#141a20}
+.tabs button[aria-selected="true"]{background:var(--accent-soft);border-color:var(--accent);border-left-color:var(--person-color);box-shadow:inset 0 0 0 1px var(--accent)}
+.tabs button strong{font-size:.9rem}.tabs button .space-sub{font-size:.68rem;color:#9aa6b2}
+#mine{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:13px;align-items:start}
+#mine>.hero{grid-column:1/-1;margin:0;padding:22px;border:1px solid var(--accent-soft);border-radius:16px;background:linear-gradient(120deg,var(--accent-soft),#171d24 58%,#13181e);box-shadow:0 10px 28px #0003}
+.hero:after{opacity:.025}.hero .lbl{font-size:.82rem;color:#aab4be}
+.hero .big{font-size:clamp(2.2rem,5vw,3.4rem);letter-spacing:-.035em;margin:7px 0 18px}
+.stats{gap:12px}.stat{border-top:1px solid #3b4652;padding-top:9px}.stat b{font-size:1rem}.stat span{font-size:.72rem}
+#mine>.card,#mine>details.card{margin:0;padding:18px;border:1px solid #2a3540;border-radius:13px;background:#131920;box-shadow:0 7px 20px #0002}
+#mine>.card h2,#mine>details.card h2{font-size:1rem;margin-bottom:10px}
+#mine>.card:has(#ex){grid-column:2;grid-row:2 / span 2}
+#statementImport{grid-column:1;grid-row:3}
+#appearanceSettings{grid-column:1}
+#mine>details.card:not(#statementImport):not(#appearanceSettings){grid-column:2}
+#hol,#gp{grid-column:1/-1}
+.seg button{background:#1c242d;border-color:#303b46;border-radius:9px;min-height:42px}
+.seg button[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:white}
+input,select{background:#0f151b;border:1px solid #2d3843;border-radius:9px;min-height:43px}
+input:focus,select:focus{border-color:var(--accent);outline:2px solid color-mix(in srgb,var(--accent) 22%,transparent)}
+.go{background:var(--accent);color:#fff;border-radius:10px;min-height:46px}
+.row{padding:11px 0;border-bottom-color:#27313b}.x{background:#1c242d;border-color:#34404c}
+.cat{background:#1b242d;border:1px solid #2b3743}.cat i{background:var(--accent)}
+.pair i{background:var(--accent)}.ribbon{background:#1d2731}
+.details-card>summary{padding:14px 0;min-height:48px;font-size:.92rem}.details-body{padding:0 0 3px}
+.login-screen{background:#090b0e}.login-card{background:#14181d;border-color:#2b343e;border-radius:15px}
+.login-card button{background:#d32f2f;color:#fff}
+footer{font-size:.72rem;color:#7f8b97}
+@media(max-width:760px){main{padding:17px 12px 32px}#mine{grid-template-columns:minmax(0,1fr);gap:11px}
+#mine>.hero,#mine>.card,#mine>details.card,#statementImport,#mine>.card:has(#ex),#appearanceSettings,#mine>details.card:not(#statementImport):not(#appearanceSettings),#hol,#gp{grid-column:1!important;grid-row:auto!important}
+#mine>.hero{padding:19px 16px}.tabs{gap:7px}.tabs button{min-height:56px;padding:8px 9px}.top{gap:8px}.car{width:70px;height:58px}}
+@media(max-width:390px){.tabs button strong{font-size:.82rem}.tabs button .space-sub{font-size:.62rem}.stats{gap:8px}.stat b{font-size:.85rem}.stat span{font-size:.65rem}.hero .big{font-size:2.15rem}}
+
 </style>
 </head>
 <body>
