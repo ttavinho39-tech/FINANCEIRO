@@ -445,7 +445,7 @@
     var review = res.rows.filter(function (r) { return r.review; }).length;
     if (review) warnings.push(review + " lançamento(s) precisam de conferência (direção entrada/saída ou valor).");
     var internal = res.rows.filter(function (r) { return r.internal; }).length;
-    if (internal) warnings.push(internal + " movimentação(ões) entre contas/cofrinhos foram desmarcadas por não serem receita nem despesa.");
+    if (internal) warnings.push(internal + " movimentação(ões) entre contas/cofrinhos foram identificadas como transferências internas e serão incluídas nos totais de movimentação.");
 
     return {
       bank: bank, format: format, rows: res.rows, rejected: res.rejected || [], warnings: warnings,
