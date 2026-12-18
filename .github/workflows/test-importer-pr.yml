@@ -1,0 +1,21 @@
+name: Test importer pull requests
+on:
+  pull_request:
+    paths:
+      - "statement-importer.js"
+      - "tests/**"
+      - ".github/workflows/test-importer-pr.yml"
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Validate importer
+        run: |
+          node --check statement-importer.js
+          node tests/importer.test.js
