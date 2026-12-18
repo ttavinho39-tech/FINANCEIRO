@@ -165,6 +165,29 @@ test("CSV sem cabeçalho reconhecível explica o motivo", () => {
   assert.ok(r.warnings[0].length > 20);
 });
 
+test("CSV com campos entre aspas, vírgulas e quebra de linha (parser robusto)", () => {
+  const csv = 'Data,Valor,Descrição\n05/01/2025,-45.90,"Compra, mercado"\n06/01/2025,-12.50,"Descrição em duas\nlinhas"\n';
+  const r = G.parseStatement(csv, "extrato.csv");
+  assert.strictEqual(r.rows.length, 2);
+  assert.strictEqual(r.rows[0].desc, "Compra, mercado");
+  assert.ok(near(r.rows[0].amount, 45.90));
+  assert.strictEqual(r.rows[1].desc, "Descrição em duas linhas");
+  assert.ok(near(r.rows[1].amount, 12.50));
+});
+test("CSV com sep= e valores brasileiros; saldo nunca é importado", () => {
+  const csv = 'sep=;\nData;Descrição;Valor;Saldo\n05/01/2025;"Pix, mercado";-1.234,56;8.765,44\n';
+  const r = G.parseStatement(csv, "extrato.csv");
+  assert.strictEqual(r.rows.length, 1);
+  assert.ok(near(r.rows[0].amount, 1234.56));
+  assert.strictEqual(r.rows[0].type, "g");
+});
+test("CSV malformado com aspas não fecha não cria transações falsas", () => {
+  const csv = 'Data,Valor,Descrição\n05/01/2025,10.00,"texto sem fechar';
+  const r = G.parseStatement(csv, "extrato.csv");
+  assert.strictEqual(r.rows.length, 0);
+  assert.ok(r.warnings.some(w => /CSV inválido/.test(w)));
+});
+
 console.log("OFX");
 test("OFX com ponto decimal e datas AAAAMMDD", () => {
   const ofx = "<OFX><BANKTRANLIST><STMTTRN><TRNTYPE>DEBIT<DTPOSTED>20250105120000[-3:BRT]<TRNAMT>-35.90<MEMO>Compra Exemplo</STMTTRN><STMTTRN><TRNTYPE>CREDIT<DTPOSTED>20250106<TRNAMT>1200.50<MEMO>Salario Teste</STMTTRN></BANKTRANLIST></OFX>";
