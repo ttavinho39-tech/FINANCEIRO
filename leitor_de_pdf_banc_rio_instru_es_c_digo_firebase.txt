@@ -1,0 +1,347 @@
+# INSTRUÇÕES PARA O CHAT
+Implemente ou corrija o leitor de PDF bancário utilizando o código abaixo como base, mantendo **100% de sincronização com o Firebase Firestore**.
+
+Regras obrigatórias:
+1. O leitor deve funcionar 100% no navegador (client-side) usando a biblioteca **PDF.js** via CDN.
+2. Deve extrair todo o texto do PDF preservando a ordem das linhas (eixo Y) e das colunas (eixo X), essencial para extratos e faturas bancárias.
+3. Deve tentar identificar e estruturar automaticamente as transações (Data, Descrição e Valor) usando expressões regulares (Regex).
+4. **Sincronização Firebase:**
+   - Utilize o Firebase v10+ (SDK modular via CDN) com **Cloud Firestore**.
+   - Ao ler um PDF, salve as transações extraídas na coleção `transacoes_bancarias` usando `writeBatch` para evitar múltiplas gravações isoladas.
+   - Use `onSnapshot` para manter a tabela na tela **sempre sincronizada em tempo real** com o Firebase (se outro dispositivo adicionar ou excluir uma transação, a tela atualiza sozinha).
+   - Evite duplicatas simples ou permita exclusão sincronizada com o banco.
+   - Mantenha o espaço `firebaseConfig` claro para preenchimento com as credenciais reais do projeto do usuário.
+5. Não remova o tratamento de erros (PDF protegido por senha, arquivo inválido, sem texto selecionável ou erro de permissão/rede no Firebase).
+6. Caso o PDF do usuário tenha um formato específico de banco (Itaú, Nubank, Bradesco, Santander, Banco do Brasil, Inter, Caixa, etc.), ajuste apenas a função `extrairTransacoes()` e a Regex.
+
+---
+
+# CÓDIGO HTML + JAVASCRIPT + FIREBASE COMPLETO (ARQUIVO ÚNICO)
+
+```html
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Leitor de PDF Bancário (Sincronizado com Firebase)</title>
+  <!-- PDF.js via CDN -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+  <style>
+    body { font-family: Arial, sans-serif; max-width: 960px; margin: 24px auto; padding: 0 16px; background: #f5f7fa; color: #222; }
+    .card { background: #fff; padding: 20px; border-radius: 10px; box-shadow: 0 2px 8px rgba(0,0,0,0.08); margin-bottom: 20px; }
+    input[type="file"], input[type="password"], button { padding: 10px; margin-top: 8px; }
+    button { background: #1a73e8; color: #fff; border: none; border-radius: 6px; cursor: pointer; }
+    button:hover { background: #1558b0; }
+    button.btn-danger { background: #c62828; padding: 6px 10px; font-size: 12px; margin-top: 0; }
+    button.btn-danger:hover { background: #8e0000; }
+    table { width: 100%; border-collapse: collapse; margin-top: 12px; }
+    th, td { border: 1px solid #ddd; padding: 8px; text-align: left; font-size: 14px; }
+    th { background: #f0f3f7; }
+    .negativo { color: #c62828; font-weight: bold; }
+    .positivo { color: #2e7d32; font-weight: bold; }
+    pre { background: #1e1e1e; color: #d4d4d4; padding: 12px; border-radius: 8px; overflow-x: auto; max-height: 260px; font-size: 12px; }
+    .status { font-weight: bold; margin-top: 10px; }
+    .erro { color: #c62828; }
+    .ok { color: #2e7d32; }
+    .badge-sync { display: inline-block; padding: 4px 8px; border-radius: 12px; font-size: 12px; background: #e8f5e9; color: #2e7d32; margin-left: 8px; }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h2>
+      Leitor de PDF Bancário
+      <span id="syncStatus" class="badge-sync">Conectando ao Firebase...</span>
+    </h2>
+    <p>Selecione o extrato ou fatura em PDF. As transações identificadas serão salvas e sincronizadas automaticamente no Firestore.</p>
+    <input type="file" id="pdfInput" accept="application/pdf" />
+    <input type="password" id="pdfPassword" placeholder="Senha do PDF (opcional)" />
+    <button id="btnLer">Ler PDF e Sincronizar</button>
+    <div id="status" class="status"></div>
+  </div>
+
+  <div class="card">
+    <h3>Transações Sincronizadas (<span id="qtdTransacoes">0</span>)</h3>
+    <table>
+      <thead>
+        <tr>
+          <th>Data</th>
+          <th>Descrição</th>
+          <th>Valor</th>
+          <th>Ação</th>
+        </tr>
+      </thead>
+      <tbody id="tabelaBody"></tbody>
+    </table>
+  </div>
+
+  <div class="card">
+    <h3>Texto Bruto Extraído (para ajustar Regex se necessário)</h3>
+    <pre id="textoBruto">Aguardando arquivo...</pre>
+  </div>
+
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+    import {
+      getFirestore,
+      collection,
+      onSnapshot,
+      query,
+      orderBy,
+      writeBatch,
+      doc,
+      deleteDoc,
+      serverTimestamp
+    } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+
+    // =========================================================================
+    // 1. CONFIGURAÇÃO DO FIREBASE (SUBSTITUA PELAS CREDENCIAIS DO SEU PROJETO)
+    // =========================================================================
+    const firebaseConfig = {
+      apiKey: "SUA_API_KEY",
+      authDomain: "SEU_PROJETO.firebaseapp.com",
+      projectId: "SEU_PROJETO_ID",
+      storageBucket: "SEU_PROJETO.appspot.com",
+      messagingSenderId: "SEU_SENDER_ID",
+      appId: "SEU_APP_ID"
+    };
+
+    const app = initializeApp(firebaseConfig);
+    const db = getFirestore(app);
+    const COLECAO = "transacoes_bancarias";
+
+    // Configura o worker do PDF.js
+    pdfjsLib.GlobalWorkerOptions.workerSrc =
+      "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
+
+    const pdfInput = document.getElementById("pdfInput");
+    const pdfPassword = document.getElementById("pdfPassword");
+    const btnLer = document.getElementById("btnLer");
+    const statusEl = document.getElementById("status");
+    const syncStatusEl = document.getElementById("syncStatus");
+    const tabelaBody = document.getElementById("tabelaBody");
+    const qtdTransacoes = document.getElementById("qtdTransacoes");
+    const textoBrutoEl = document.getElementById("textoBruto");
+
+    function definirStatus(mensagem, tipo = "erro") {
+      statusEl.textContent = mensagem;
+      statusEl.className = `status ${tipo}`;
+    }
+
+    // =========================================================================
+    // 2. ESCUTA EM TEMPO REAL (FIRESTORE -> TELA)
+    // =========================================================================
+    const q = query(collection(db, COLECAO), orderBy("criadoEm", "desc"));
+    onSnapshot(
+      q,
+      (snapshot) => {
+        syncStatusEl.textContent = "Firebase Sincronizado";
+        const transacoes = snapshot.docs.map((d) => ({
+          id: d.id,
+          ...d.data()
+        }));
+        renderizarTransacoes(transacoes);
+      },
+      (err) => {
+        console.error("Erro no listener do Firebase:", err);
+        syncStatusEl.textContent = "Erro no Firebase";
+        definirStatus("Erro ao sincronizar com o Firestore: " + err.message, "erro");
+      }
+    );
+
+    // =========================================================================
+    // 3. LEITURA DO PDF E ENVIO EM LOTE PARA O FIRESTORE
+    // =========================================================================
+    btnLer.addEventListener("click", async () => {
+      definirStatus("");
+      textoBrutoEl.textContent = "Processando...";
+
+      const file = pdfInput.files[0];
+      if (!file) {
+        definirStatus("Selecione um arquivo PDF primeiro.", "erro");
+        textoBrutoEl.textContent = "Aguardando arquivo...";
+        return;
+      }
+
+      try {
+        const arrayBuffer = await file.arrayBuffer();
+        const loadingTask = pdfjsLib.getDocument({
+          data: arrayBuffer,
+          password: pdfPassword.value || undefined
+        });
+
+        const pdf = await loadingTask.promise;
+        const linhas = await extrairLinhasOrdenadas(pdf);
+        const textoCompleto = linhas.join("\n");
+
+        textoBrutoEl.textContent =
+          textoCompleto || "(Nenhum texto encontrado. Pode ser um PDF escaneado/imagem.)";
+
+        const transacoes = extrairTransacoes(linhas);
+
+        if (transacoes.length === 0) {
+          definirStatus(
+            "Nenhuma transação encontrada com a Regex atual. Verifique o texto bruto abaixo.",
+            "erro"
+          );
+          return;
+        }
+
+        await salvarNoFirebaseEmLote(transacoes, file.name);
+        definirStatus(
+          `${transacoes.length} transações enviadas e sincronizadas com o Firebase!`,
+          "ok"
+        );
+      } catch (err) {
+        console.error(err);
+        if (err && err.name === "PasswordException") {
+          definirStatus(
+            "Este PDF está protegido por senha. Digite a senha correta e tente novamente.",
+            "erro"
+          );
+        } else {
+          definirStatus("Erro ao ler o PDF: " + (err.message || err), "erro");
+        }
+        textoBrutoEl.textContent = "Falha na leitura.";
+      }
+    });
+
+    async function salvarNoFirebaseEmLote(transacoes, nomeArquivo) {
+      const batch = writeBatch(db);
+      for (const t of transacoes) {
+        const ref = doc(collection(db, COLECAO));
+        batch.set(ref, {
+          data: t.data,
+          descricao: t.descricao,
+          valor: t.valor,
+          valorFormatado: t.valorFormatado,
+          arquivoOrigem: nomeArquivo || "pdf",
+          criadoEm: serverTimestamp()
+        });
+      }
+      await batch.commit();
+    }
+
+    // =========================================================================
+    // 4. EXTRAÇÃO DE LINHAS E TRANSACÕES
+    // =========================================================================
+    async function extrairLinhasOrdenadas(pdf) {
+      const todasAsLinhas = [];
+      const toleranciaY = 4;
+
+      for (let numPagina = 1; numPagina <= pdf.numPages; numPagina++) {
+        const pagina = await pdf.getPage(numPagina);
+        const textContent = await pagina.getTextContent();
+        const linhasMap = [];
+
+        for (const item of textContent.items) {
+          const texto = (item.str || "").trim();
+          if (!texto) continue;
+
+          const x = item.transform[4];
+          const y = item.transform[5];
+
+          let linha = linhasMap.find((l) => Math.abs(l.y - y) <= toleranciaY);
+          if (!linha) {
+            linha = { y, itens: [] };
+            linhasMap.push(linha);
+          }
+          linha.itens.push({ x, texto });
+        }
+
+        linhasMap.sort((a, b) => b.y - a.y);
+
+        for (const linha of linhasMap) {
+          linha.itens.sort((a, b) => a.x - b.x);
+          const textoLinha = linha.itens
+            .map((i) => i.texto)
+            .join(" ")
+            .replace(/\s+/g, " ")
+            .trim();
+          if (textoLinha) {
+            todasAsLinhas.push(textoLinha);
+          }
+        }
+      }
+
+      return todasAsLinhas;
+    }
+
+    function extrairTransacoes(linhas) {
+      const transacoes = [];
+      const regex =
+        /^(\d{2}\/\d{2}(?:\/\d{2,4})?)\s+(.+?)\s+([+-]?\s*(?:R\$\s*)?\d{1,3}(?:\.\d{3})*,\d{2})\s*([DCdc+-])?$/;
+
+      for (const linha of linhas) {
+        const match = linha.match(regex);
+        if (!match) continue;
+
+        const data = match[1];
+        const descricao = match[2].trim();
+        let valorStr = match[3].replace(/R\$\s*/g, "").replace(/\s+/g, "");
+        const indicador = (match[4] || "").toUpperCase();
+
+        let valorNum = parseFloat(valorStr.replace(/\./g, "").replace(",", "."));
+        if (indicador === "D" || indicador === "-") {
+          valorNum = -Math.abs(valorNum);
+        } else if (indicador === "C" || indicador === "+") {
+          valorNum = Math.abs(valorNum);
+        }
+
+        transacoes.push({
+          data,
+          descricao,
+          valor: valorNum,
+          valorFormatado: valorNum.toLocaleString("pt-BR", {
+            style: "currency",
+            currency: "BRL"
+          })
+        });
+      }
+
+      return transacoes;
+    }
+
+    // =========================================================================
+    // 5. RENDERIZAÇÃO E EXCLUSÃO SINCRONIZADA
+    // =========================================================================
+    function renderizarTransacoes(transacoes) {
+      qtdTransacoes.textContent = String(transacoes.length);
+      tabelaBody.innerHTML = "";
+
+      if (transacoes.length === 0) {
+        const tr = document.createElement("tr");
+        tr.innerHTML = `<td colspan="4">Nenhuma transação sincronizada ainda. Envie um PDF acima.</td>`;
+        tabelaBody.appendChild(tr);
+        return;
+      }
+
+      for (const t of transacoes) {
+        const tr = document.createElement("tr");
+        const classeValor = t.valor < 0 ? "negativo" : "positivo";
+        const tdAcao = document.createElement("td");
+        const btnExcluir = document.createElement("button");
+        btnExcluir.textContent = "Excluir";
+        btnExcluir.className = "btn-danger";
+        btnExcluir.addEventListener("click", async () => {
+          try {
+            await deleteDoc(doc(db, COLECAO, t.id));
+          } catch (err) {
+            definirStatus("Erro ao excluir no Firebase: " + err.message, "erro");
+          }
+        });
+        tdAcao.appendChild(btnExcluir);
+
+        tr.innerHTML = `
+          <td>${t.data || ""}</td>
+          <td>${t.descricao || ""}</td>
+          <td class="${classeValor}">${t.valorFormatado || ""}</td>
+        `;
+        tr.appendChild(tdAcao);
+        tabelaBody.appendChild(tr);
+      }
+    }
+  </script>
+</body>
+</html>
+```
