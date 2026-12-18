@@ -283,8 +283,9 @@
         rejected.push({ line: i + 1, text: line.slice(0, 100), reason: "Valor da movimentação ausente, zero ou ilegível." });
         return;
       }
-      var direction = directionFromText(desc + " " + line);
-      var type = amount < 0 ? "g" : direction || "?";
+      // No extrato Mercado Pago, o sinal do campo Valor define a natureza da movimentação.
+      // O saldo acumulado é a segunda quantia da linha e não participa desta classificação.
+      var type = amount < 0 ? "g" : "e";
       rows.push(makeRow({ date: date, desc: desc, amount: amount, type: type, bank: ctx.bank.name, source: "PDF", raw: line.slice(0, 180) }));
     });
     return { rows: rows, rejected: rejected };
