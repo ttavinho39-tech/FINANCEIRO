@@ -384,6 +384,18 @@
           : "Não encontrei movimentações válidas no arquivo.";
       warnings.push(why);
     }
+    // Mercado Pago: validar lançamentos contra os totais oficiais do cabeçalho.
+    // "Valor" é a movimentação; "Saldo" é acumulado e não deve virar lançamento.
+    if (bank.id === "mercado-pago" && format === "PDF") {
+      var summaryIn = src.match(/Entradas\s*:\s*R\$\s*([\d.]+,\d{2})/i);
+      var summaryOut = src.match(/Sa[ií]das\s*:\s*R\$\s*[-−–]?\s*([\d.]+,\d{2})/i);
+      var sumIn = res.rows.filter(function (r) { return r.amount > 0; }).reduce(function (s, r) { return s + Math.abs(r.amount); }, 0);
+      var sumOut = res.rows.filter(function (r) { return r.amount < 0; }).reduce(function (s, r) { return s + Math.abs(r.amount); }, 0);
+      function cents(v) { var n = parseMoney(v); return n === null ? 0 : Math.round(Math.abs(n) * 100); }
+      if (summaryIn && cents(summaryIn[1]) !== Math.round(sumIn * 100)) warnings.push("Conferência Mercado Pago: entradas extraídas (" + sumIn.toFixed(2) + ") não batem com o total oficial (" + summaryIn[1] + "). Revise a prévia antes de importar.");
+      if (summaryOut && cents(summaryOut[1]) !== Math.round(sumOut * 100)) warnings.push("Conferência Mercado Pago: saídas extraídas (" + sumOut.toFixed(2) + ") não batem com o total oficial (" + summaryOut[1] + "). Revise a prévia antes de importar.");
+      if (summaryIn && summaryOut && !warnings.some(function (w) { return /Conferência Mercado Pago/.test(w); })) warnings.push("Conferência Mercado Pago OK: soma das movimentações extraídas bate com os totais oficiais do PDF.");
+    }
     var review = res.rows.filter(function (r) { return r.review; }).length;
     if (review) warnings.push(review + " lançamento(s) precisam de conferência (direção entrada/saída ou valor).");
     var internal = res.rows.filter(function (r) { return r.internal; }).length;
