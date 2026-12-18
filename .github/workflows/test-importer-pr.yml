@@ -3,6 +3,9 @@ on:
   pull_request:
     paths:
       - "statement-importer.js"
+      - "statement-import-ui.js"
+      - "index.html"
+      - "sw.js"
       - "tests/**"
       - ".github/workflows/test-importer-pr.yml"
 permissions:
@@ -18,4 +21,5 @@ jobs:
       - name: Validate importer
         run: |
           node --check statement-importer.js
+          node --check statement-import-ui.js
           node tests/importer.test.js
