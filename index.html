@@ -703,9 +703,9 @@ main{max-width:980px;padding:22px 18px 42px}
 <details class="card details-card" id="statementImport">
   <summary>Importar extrato bancário (grátis)</summary>
   <div class="details-body">
-    <p class="form-help">Importe PDF (com texto selecionável), OFX ou CSV do Inter, Mercado Pago, PicPay, Itaú, Bradesco ou Nubank. Para melhor reconhecimento, prefira OFX ou CSV quando o banco oferecer. Confira as movimentações antes de salvar. A leitura é feita no seu navegador; nunca informe sua senha bancária aqui.</p>
-    <label for="statementFile">Arquivo PDF, OFX ou CSV</label>
-    <input id="statementFile" type="file" accept=".pdf,.ofx,.csv,application/pdf,text/csv,application/x-ofx">
+    <p class="form-help">Importe PDF, OFX, CSV ou planilha Excel (.xlsx). Também pode abrir o extrato no Excel, organizar as colunas e importar a própria planilha. Para melhor precisão, prefira OFX/CSV ou Excel com colunas Data, Descrição e Valor. Confira os lançamentos antes de salvar. A leitura é feita no seu navegador; nunca informe sua senha bancária aqui.</p>
+    <label for="statementFile">Arquivo PDF, OFX, CSV ou Excel (.xlsx)</label>
+    <input id="statementFile" type="file" accept=".pdf,.ofx,.csv,.xlsx,.xls,application/pdf,text/csv,application/x-ofx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel">
     <button type="button" class="go" id="importStatement">Importar lançamentos</button>
     <button type="button" class="go" id="copyPdfText" style="margin-top:8px;background:#303943;color:#f1f4f7">Extrair texto do PDF para diagnóstico</button>
     <p class="msg" id="importMsg" role="status"></p>
@@ -1627,6 +1627,7 @@ if ("serviceWorker" in navigator && location.protocol === "https:") {
 }
 </script>
 
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
 <script src="statement-importer.js"></script>
 <script src="statement-import-ui.js"></script>
 <script src="guri-assistant.js"></script>

@@ -11,7 +11,7 @@
   "use strict";
   if (typeof GuriImporter === "undefined") { console.error("statement-importer.js não carregou."); return; }
   var G = GuriImporter;
-  var MAX_TEXT = 5 * 1024 * 1024, MAX_PDF = 25 * 1024 * 1024, MAX_ROWS = 2000;
+  var MAX_TEXT = 5 * 1024 * 1024, MAX_PDF = 25 * 1024 * 1024, MAX_XLSX = 10 * 1024 * 1024, MAX_ROWS = 2000;
 
   var css = document.createElement("style");
   css.textContent =
@@ -135,15 +135,31 @@
   // ---------- Fluxo de leitura ----------
   function onImport() {
     var file = $("statementFile").files && $("statementFile").files[0], m = msgEl();
-    if (!file) { m.textContent = "Escolha um arquivo PDF, OFX ou CSV primeiro."; return; }
+    if (!file) { m.textContent = "Escolha um arquivo PDF, OFX, CSV ou Excel primeiro."; return; }
     if (!canEdit()) { m.textContent = "Entre no seu próprio espaço para importar."; return; }
     var isPdf = /\.pdf$/i.test(file.name);
-    if (!/\.(pdf|ofx|csv|txt)$/i.test(file.name)) { m.textContent = "Formato não suportado. Use PDF, OFX ou CSV."; return; }
-    if (file.size > (isPdf ? MAX_PDF : MAX_TEXT)) { m.textContent = "Arquivo grande demais (limite " + (isPdf ? "25" : "5") + " MB)."; return; }
+    var isExcel = /\.(xlsx|xls)$/i.test(file.name);
+    if (!/\.(pdf|ofx|csv|txt|xlsx|xls)$/i.test(file.name)) { m.textContent = "Formato não suportado. Use PDF, OFX, CSV ou Excel (.xlsx)."; return; }
+    if (file.size > (isPdf ? MAX_PDF : isExcel ? MAX_XLSX : MAX_TEXT)) { m.textContent = "Arquivo grande demais (limite " + (isPdf ? "25" : isExcel ? "10" : "5") + " MB)."; return; }
     m.textContent = "Lendo extrato...";
-    var getText = isPdf ? extractPdfStatementText(file) : readText(file);
+    var getText;
+    if (isPdf) getText = extractPdfStatementText(file);
+    else if (isExcel) getText = file.arrayBuffer().then(function (buffer) {
+      if (!window.XLSX) throw new Error("O leitor de Excel não carregou. Verifique sua conexão e tente novamente.");
+      var workbook = window.XLSX.read(buffer, { type: "array", cellDates: false });
+      var sheetName = workbook.SheetNames.find(function (name) {
+        var sheet = workbook.Sheets[name];
+        return sheet && window.XLSX.utils.sheet_to_json(sheet, { header: 1, blankrows: false }).length > 1;
+      });
+      if (!sheetName) throw new Error("A planilha não contém uma aba com dados.");
+      var csv = window.XLSX.utils.sheet_to_csv(workbook.Sheets[sheetName], { FS: ",", RS: "\n", blankrows: false, dateNF: "dd/mm/yyyy" });
+      if (!csv.trim()) throw new Error("A aba selecionada está vazia.");
+      return csv;
+    });
+    else getText = readText(file);
     getText.then(function (text) {
-      var parsed = G.parseStatement(text, file.name, { year: new Date().getFullYear() });
+      var parserName = isExcel ? file.name + ".csv" : file.name;
+      var parsed = G.parseStatement(text, parserName, { year: new Date().getFullYear() });
       G.markDuplicates(parsed.rows, S.tx || []);
       if (!parsed.rows.length) {
         host.hidden = false; host.textContent = ""; host.appendChild(h("h3", 0, "Nenhum lançamento encontrado"));
