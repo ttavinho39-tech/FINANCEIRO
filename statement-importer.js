@@ -149,86 +149,131 @@
   }
 
   // ---------- CSV ----------
-  function csvCells(line, d) {
-    var out = [], cell = "", q = false;
-    for (var i = 0; i < line.length; i++) {
-      var c = line[i];
-      if (c === '"') { if (q && line[i + 1] === '"') { cell += '"'; i++; } else q = !q; }
-      else if (c === d && !q) { out.push(cell.trim()); cell = ""; }
+  // ---------- CSV (base robusta adaptada do Tally, MIT) ----------
+  function parseCSVMatrix(text) {
+    var normalized = String(text).replace(/^\uFEFF/, "").replace(/\r\n?/g, "\n");
+    var sep = normalized.match(/^sep=([,;\t])\n/i);
+    if (sep) normalized = normalized.slice(sep[0].length);
+    normalized = normalized.replace(/^(?:[ \t]*\n)+/, "");
+    var delimiter = sep ? sep[1] : ",";
+    if (!sep) {
+      // Ignora títulos/linhas introdutórias: escolhe a primeira linha com maior
+      // quantidade de separadores fora de aspas entre as primeiras 20 linhas.
+      var lines = normalized.split("\n").slice(0, 20), bestCount = -1;
+      lines.forEach(function(line) {
+        var counts = { ",": 0, ";": 0, "\t": 0 }, quoted = false;
+        for (var d = 0; d < line.length; d++) {
+          var ch = line[d];
+          if (ch === '"') { if (quoted && line[d + 1] === '"') d++; else quoted = !quoted; }
+          else if (!quoted && Object.prototype.hasOwnProperty.call(counts, ch)) counts[ch]++;
+        }
+        var candidate = Object.keys(counts).sort(function(a,b){return counts[b]-counts[a];})[0];
+        if (counts[candidate] > bestCount) { bestCount = counts[candidate]; delimiter = candidate; }
+      });
+    }
+    var matrix = [], row = [], cell = "", inQuotes = false, closedQuote = false;
+    function finishCell() { row.push(cell.trim()); cell = ""; closedQuote = false; }
+    function finishRow() { finishCell(); if (row.some(function(v){return v.trim() !== "";})) matrix.push(row); row = []; }
+    for (var i = 0; i < normalized.length; i++) {
+      var c = normalized[i];
+      if (inQuotes) {
+        if (c === '"') {
+          if (normalized[i + 1] === '"') { cell += '"'; i++; }
+          else { inQuotes = false; closedQuote = true; }
+        } else cell += c;
+      } else if (c === delimiter) finishCell();
+      else if (c === "\n") finishRow();
+      else if (closedQuote) { if (!/[ \t]/.test(c)) throw new Error("Texto inesperado após campo CSV entre aspas."); }
+      else if (c === '"') { if (cell.trim() !== "") throw new Error("Aspas inesperadas em campo CSV."); cell = ""; inQuotes = true; }
       else cell += c;
     }
-    out.push(cell.trim());
-    return out;
+    if (inQuotes) throw new Error("O CSV contém campo entre aspas não fechado.");
+    if (cell !== "" || row.length || closedQuote) finishRow();
+    return matrix;
+  }
+  function csvCells(line, d) {
+    var matrix = parseCSVMatrix(line);
+    return matrix[0] || [];
   }
   function hdr(v) { return String(v || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]/g, ""); }
 
-  function parseCSV(text, ctx) {
-    var rows = [], rejected = [], warnings = [];
-    var lines = String(text).replace(/^\uFEFF/, "").split(/\r?\n/).filter(function (x) { return x.trim(); });
-    if (lines.length < 2) return { rows: rows, rejected: rejected, warnings: ["O CSV está vazio ou só tem uma linha."] };
-    var delim = ",", best = -1;
-    lines.slice(0, 12).forEach(function (l) { [",", ";", "\t"].forEach(function (d) { var c = csvCells(l, d).length; if (c > best) { best = c; delim = d; } }); });
+  // CSV pode usar decimal brasileiro (1.234,56) ou decimal internacional (1234.56).
+  // Não aceita prefixos numéricos parciais nem transforma valores malformados em lançamentos.
+  function parseCSVMoney(raw) {
+    var s = String(raw == null ? "" : raw).trim();
+    if (!s || /^(--|—|n\/?a)$/i.test(s)) return null;
+    var neg = /^\(.*\)$/.test(s) || /^[-−–]/.test(s) || /[-−–]\s*$/.test(s) || /\b(D|DEB|DEBITO|SAIDA)\s*$/i.test(s);
+    s = s.replace(/[()]/g, "").replace(/R\$\s*/gi, "").replace(/\s/g, "").replace(/[^\d,.]/g, "");
+    if (!/\d/.test(s)) return null;
+    if (s.indexOf(",") >= 0 && s.indexOf(".") >= 0) {
+      s = s.lastIndexOf(",") > s.lastIndexOf(".") ? s.replace(/\./g, "").replace(",", ".") : s.replace(/,/g, "");
+    } else if (s.indexOf(",") >= 0) {
+      s = s.replace(/\./g, "").replace(",", ".");
+    } else if ((s.match(/\./g) || []).length > 1) {
+      var parts = s.split(".");
+      if (!parts.slice(1).every(function(p){return p.length === 3;})) return null;
+      s = parts.join("");
+    } else if (s.indexOf(".") >= 0) {
+      var p = s.split(".");
+      if (p[1].length === 3 && p[0].length <= 3) s = p.join("");
+    }
+    var n = Number(s);
+    if (!isFinite(n)) return null;
+    return neg ? -Math.abs(n) : n;
+  }
 
+  function parseCSV(text, ctx) {
+    var rows = [], rejected = [], warnings = [], matrix;
+    try { matrix = parseCSVMatrix(text); }
+    catch (err) { return { rows: rows, rejected: rejected, warnings: ["CSV inválido: " + err.message] }; }
+    if (matrix.length < 2) return { rows: rows, rejected: rejected, warnings: ["O CSV está vazio ou só tem uma linha."] };
     var headerRow = -1, H = [];
-    for (var h = 0; h < Math.min(lines.length, 20); h++) {
-      var cand = csvCells(lines[h], delim).map(hdr);
-      var hasDate = cand.some(function (x) { return /data|date/.test(x); });
-      var hasAmt = cand.some(function (x) { return /valor|value|amount|settlementnet|credito|debito|credit|debit|entrada|saida/.test(x); });
+    for (var h = 0; h < Math.min(matrix.length, 20); h++) {
+      var cand = matrix[h].map(hdr);
+      var hasDate = cand.some(function(x){return /data|date/.test(x);});
+      var hasAmt = cand.some(function(x){return /valor|value|amount|settlementnet|credito|debito|credit|debit|entrada|saida/.test(x);});
       if (hasDate && hasAmt) { headerRow = h; H = cand; break; }
     }
-    if (headerRow < 0) {
-      return { rows: rows, rejected: rejected, warnings: ["Não encontrei o cabeçalho do CSV (precisa ter colunas de data e valor nas primeiras 20 linhas)."],
-        diagnostic: lines.slice(0, 5).map(function (l) { return l.slice(0, 100); }) };
-    }
+    if (headerRow < 0) return { rows: rows, rejected: rejected, warnings: ["Não encontrei cabeçalho com colunas de data e valor nas primeiras 20 linhas."], diagnostic: matrix.slice(0,5).map(function(r){return r.join(" | ").slice(0,100);}) };
     function idx(names, pats) {
-      for (var i = 0; i < names.length; i++) { var n = H.indexOf(names[i]); if (n >= 0) return n; }
-      for (var j = 0; j < H.length; j++) if (pats.some(function (re) { return re.test(H[j]); })) return j;
+      for (var i=0;i<names.length;i++){var n=H.indexOf(names[i]);if(n>=0)return n;}
+      for (var j=0;j<H.length;j++) if(pats.some(function(re){return re.test(H[j]);})) return j;
       return -1;
     }
-    var iDate = idx(["data", "date", "datamovimento", "datatransacao", "datahora", "posteddate", "createdat", "settlementdate"], [/data/, /date/]);
-    var iDesc = idx(["descricao", "historico", "description", "memo", "lancamento", "estabelecimento", "title", "name", "detalhes", "detalhe", "counterpartyname"], [/descri/, /histor/, /memo/, /title/, /estabel/, /lancament/]);
-    var iVal = idx(["valor", "value", "amount", "valordocumento", "valorliquido", "settlementnetamount", "netamount", "valortransacao"], [/^valor/, /amount/]);
-    var iType = idx(["tipo", "type", "natureza", "operacao", "tipotransacao", "transactiontype", "direction"], [/^tipo/, /natureza/, /operacao/]);
-    var iStat = idx(["status", "situacao"], [/status/, /situacao/]);
-    var iCred = idx(["credito", "credit", "entrada", "valorcredito", "creditoreais"], [/^credito/, /^entrada/]);
-    var iDeb = idx(["debito", "debit", "saida", "valordebito", "debitoreais"], [/^debito/, /^saida/]);
-    var iSaldo = H.map(function (x, k) { return /saldo|balance/.test(x) ? k : -1; }).filter(function (k) { return k >= 0; });
-
-    if (iDate < 0) return { rows: rows, rejected: rejected, warnings: ["Cabeçalho encontrado, mas sem coluna de data reconhecível."] };
-    if (iVal < 0 && iCred < 0 && iDeb < 0) return { rows: rows, rejected: rejected, warnings: ["Cabeçalho encontrado, mas sem coluna de valor/crédito/débito reconhecível."] };
-    // Em extratos com colunas "Valor" e "Saldo", a coluna Saldo nunca pode ser usada como valor.
-    if (iSaldo.indexOf(iVal) >= 0) iVal = -1;
-
-    lines.slice(headerRow + 1).forEach(function (line, k) {
-      var c = csvCells(line, delim), lineNo = headerRow + 2 + k;
-      var first = String(c[iDate] || "").trim();
-      var date = parseDate(first, ctx.year);
-      if (!date) {
-        if (/saldo|total|^$/i.test(normalize(line).toLowerCase()) || c.filter(Boolean).length < 2) return; // linha de rodapé/saldo
-        rejected.push({ line: lineNo, text: line.slice(0, 80), reason: "Data não reconhecida: \"" + first.slice(0, 20) + "\"." });
-        return;
+    var iDate=idx(["data","date","datamovimento","datatransacao","datahora","posteddate","createdat","settlementdate"],[/data/,/date/]);
+    var iDesc=idx(["descricao","historico","description","memo","lancamento","estabelecimento","title","name","detalhes","detalhe","counterpartyname"],[/descri/,/histor/,/memo/,/title/,/estabel/,/lancament/]);
+    var iVal=idx(["valor","value","amount","valordocumento","valorliquido","settlementnetamount","netamount","valortransacao"],[/^valor/,/amount/]);
+    var iType=idx(["tipo","type","natureza","operacao","tipotransacao","transactiontype","direction"],[/^tipo/,/natureza/,/operacao/]);
+    var iStat=idx(["status","situacao"],[/status/,/situacao/]);
+    var iCred=idx(["credito","credit","entrada","valorcredito","creditoreais"],[/^credito/,/^entrada/]);
+    var iDeb=idx(["debito","debit","saida","valordebito","debitoreais"],[/^debito/,/^saida/]);
+    var iSaldo=H.map(function(x,k){return /saldo|balance/.test(x)?k:-1;}).filter(function(k){return k>=0;});
+    if(iDate<0)return {rows:rows,rejected:rejected,warnings:["Cabeçalho encontrado, mas sem coluna de data reconhecível."]};
+    if(iVal<0&&iCred<0&&iDeb<0)return {rows:rows,rejected:rejected,warnings:["Cabeçalho encontrado, mas sem coluna de valor/crédito/débito reconhecível."]};
+    if(iSaldo.indexOf(iVal)>=0)iVal=-1;
+    matrix.slice(headerRow+1).forEach(function(c,k){
+      var lineNo=headerRow+2+k, first=String(c[iDate]||"").trim(), rawLine=c.join(" | ");
+      if(c.length!==H.length){rejected.push({line:lineNo,text:rawLine.slice(0,80),reason:"Quantidade de colunas diferente do cabeçalho."});return;}
+      var date=parseDate(first,ctx.year);
+      if(!date){if(/saldo|total/i.test(normalize(rawLine))||c.filter(Boolean).length<2)return;rejected.push({line:lineNo,text:rawLine.slice(0,80),reason:"Data não reconhecida: \""+first.slice(0,20)+"\"."});return;}
+      var status=iStat>=0?normalize(c[iStat]):"";
+      if(/CANCELAD|RECUSAD|REJEITAD|PENDENTE|EM ANALISE|ESTORNAD|VOID|CANCELED|CANCELLED|REJECTED|PENDING/.test(status)){rejected.push({line:lineNo,text:rawLine.slice(0,80),reason:"Status \""+status.toLowerCase()+"\" (não concluído)."});return;}
+      var amount=null;
+      if(iCred>=0||iDeb>=0){
+        var cr=iCred>=0?parseCSVMoney(c[iCred]):null, db=iDeb>=0?parseCSVMoney(c[iDeb]):null;
+        if(cr!==null&&cr!==0&&(!db||db===0))amount=Math.abs(cr);
+        else if(db!==null&&db!==0&&(!cr||cr===0))amount=-Math.abs(db);
       }
-      var status = iStat >= 0 ? normalize(c[iStat]) : "";
-      if (/CANCELAD|RECUSAD|REJEITAD|PENDENTE|EM ANALISE|ESTORNAD|VOID|CANCELED|CANCELLED|REJECTED|PENDING/.test(status)) {
-        rejected.push({ line: lineNo, text: line.slice(0, 80), reason: "Status \"" + status.toLowerCase() + "\" (não concluído)." }); return;
-      }
-      var amount = null;
-      if (iCred >= 0 || iDeb >= 0) {
-        var cr = iCred >= 0 ? parseMoney(c[iCred]) : null, db = iDeb >= 0 ? parseMoney(c[iDeb]) : null;
-        if (cr) amount = Math.abs(cr); else if (db) amount = -Math.abs(db);
-      }
-      if (amount === null && iVal >= 0) amount = parseMoney(c[iVal]);
-      if (amount === null || amount === 0) { rejected.push({ line: lineNo, text: line.slice(0, 80), reason: "Valor ausente, zero ou ilegível." }); return; }
-      var desc = iDesc >= 0 ? c[iDesc] : "";
-      if (!desc) desc = c.filter(function (v, i2) { return i2 !== iDate && i2 !== iVal && i2 !== iCred && i2 !== iDeb && iSaldo.indexOf(i2) < 0 && String(v || "").trim(); }).slice(0, 2).join(" · ");
-      var typeText = iType >= 0 ? c[iType] : "";
-      var dir = directionFromText(typeText + " " + desc);
-      var type = amount < 0 ? "g" : "e";
-      // Sinal explícito vence; texto só decide quando o valor veio sem sinal (coluna única "Valor" positiva).
-      if (amount > 0 && iCred < 0 && iDeb < 0) { if (dir) type = dir; else if (/^D(EBITO)?$/i.test(normalize(typeText))) type = "g"; }
-      rows.push(makeRow({ date: date, desc: desc, amount: amount, type: type, bank: ctx.bank.name, source: "CSV", raw: line.slice(0, 160) }));
+      if(amount===null&&iVal>=0)amount=parseCSVMoney(c[iVal]);
+      if(amount===null||amount===0){rejected.push({line:lineNo,text:rawLine.slice(0,80),reason:"Valor ausente, zero ou ilegível."});return;}
+      var desc=iDesc>=0?c[iDesc]:"";
+      if(!desc)desc=c.filter(function(v,i2){return i2!==iDate&&i2!==iVal&&i2!==iCred&&i2!==iDeb&&iSaldo.indexOf(i2)<0&&String(v||"").trim();}).slice(0,2).join(" · ");
+      var typeText=iType>=0?c[iType]:"", dir=directionFromText(typeText+" "+desc);
+      var type=amount<0?"g":"e";
+      if(amount>0&&iCred<0&&iDeb<0){if(dir)type=dir;else if(/^D(EBITO)?$/i.test(normalize(typeText)))type="g";}
+      rows.push(makeRow({date:date,desc:desc,amount:amount,type:type,bank:ctx.bank.name,source:"CSV",raw:rawLine.slice(0,160)}));
     });
-    return { rows: rows, rejected: rejected, warnings: warnings };
+    return {rows:rows,rejected:rejected,warnings:warnings};
   }
 
   // ---------- PDF Mercado Pago (linhas de descrição podem vir antes da data) ----------
