@@ -97,8 +97,8 @@
   }
 
   // ---------- Direção (entrada/saída) ----------
-  var RE_IN = /\b(CREDITO|RECEBID[OA]|RECEBIMENTO|PIX RECEBIDO|TRANSFERENCIA RECEBIDA|TED RECEBIDA|DOC RECEBIDO|DEPOSITO|ESTORNO|CASHBACK|RENDIMENTOS?|SALARIO|REEMBOLSO|DEVOLUCAO)\b/;
-  var RE_OUT = /\b(DEBITO|COMPRA|PAGAMENTO|PAGTO|PAGO|ENVIAD[OA]|ENVIO|PIX ENVIADO|PIX REALIZADO|TRANSFERENCIA ENVIADA|SAQUE|TARIFA|ANUIDADE|BOLETO|FATURA|TED ENVIADA)\b/;
+  var RE_IN = /\b(CREDITO|RECEBID[OA]|RECEBIMENTO|PIX RECEBIDO|TRANSFERENCIA RECEBIDA|TED RECEBIDA|DOC RECEBIDO|DEPOSITO|ESTORNO|CASHBACK|RENDIMENTOS?|SALARIO|REEMBOLSO|DEVOLUCAO|DINHEIRO RETIRADO)\b/;
+  var RE_OUT = /\b(DEBITO|COMPRA|PAGAMENTO|PAGTO|PAGO|ENVIAD[OA]|ENVIO|PIX ENVIADO|PIX REALIZADO|TRANSFERENCIA ENVIADA|SAQUE|TARIFA|ANUIDADE|BOLETO|FATURA|TED ENVIADA|DINHEIRO RESERVADO)\b/;
 
   function directionFromText(txt) {
     var d = normalize(txt);
@@ -389,8 +389,8 @@
     if (bank.id === "mercado-pago" && format === "PDF") {
       var summaryIn = src.match(/Entradas\s*:\s*R\$\s*([\d.]+,\d{2})/i);
       var summaryOut = src.match(/Sa[ií]das\s*:\s*R\$\s*[-−–]?\s*([\d.]+,\d{2})/i);
-      var sumIn = res.rows.filter(function (r) { return r.amount > 0; }).reduce(function (s, r) { return s + Math.abs(r.amount); }, 0);
-      var sumOut = res.rows.filter(function (r) { return r.amount < 0; }).reduce(function (s, r) { return s + Math.abs(r.amount); }, 0);
+      var sumIn = res.rows.filter(function (r) { return r.type === "e"; }).reduce(function (s, r) { return s + Math.abs(r.amount); }, 0);
+      var sumOut = res.rows.filter(function (r) { return r.type === "g"; }).reduce(function (s, r) { return s + Math.abs(r.amount); }, 0);
       function cents(v) { var n = parseMoney(v); return n === null ? 0 : Math.round(Math.abs(n) * 100); }
       if (summaryIn && cents(summaryIn[1]) !== Math.round(sumIn * 100)) warnings.push("Conferência Mercado Pago: entradas extraídas (" + sumIn.toFixed(2) + ") não batem com o total oficial (" + summaryIn[1] + "). Revise a prévia antes de importar.");
       if (summaryOut && cents(summaryOut[1]) !== Math.round(sumOut * 100)) warnings.push("Conferência Mercado Pago: saídas extraídas (" + sumOut.toFixed(2) + ") não batem com o total oficial (" + summaryOut[1] + "). Revise a prévia antes de importar.");
