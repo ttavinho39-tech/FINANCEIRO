@@ -63,43 +63,49 @@ function parseMoney(s){let x=String(s).replace(/R\$\s?/i,"").replace(/\s/g,"").r
 function normalizeDate(s){const m=s.match(/^(\d{2})[/. -](\d{2})(?:[/. -](\d{2,4}))?/);if(!m)return null;let y=m[3]||String(new Date().getFullYear());if(y.length===2)y="20"+y;return y+"-"+m[2]+"-"+m[1]}
 async function extractLines(pdf){const out=[];for(let p=1;p<=pdf.numPages;p++){const page=await pdf.getPage(p),content=await page.getTextContent(),groups=[];for(const item of content.items){const str=(item.str||"").trim();if(!str)continue;const x=item.transform[4],y=item.transform[5];let line=groups.find(g=>Math.abs(g.y-y)<=3.2);if(!line){line={y,items:[]};groups.push(line)}line.items.push({x,str})}groups.sort((a,b)=>b.y-a.y);for(const line of groups){line.items.sort((a,b)=>a.x-b.x);out.push(line.items.map(i=>i.str).join(" ").replace(/\s+/g," ").trim())}}return out}
 function extractTransactions(lines){
-  // O Mercado Pago espalha tipo, descrição, ID, valor e saldo em linhas diferentes.
-  const result=[], prefix=[];
+  const result=[],prefix=[];
   const dateRe=/^(\d{2}[-/. ]\d{2}[-/. ]\d{4})\s*(.*)$/;
   const moneyRe=/(?:R\$\s*)?-?\d{1,3}(?:\.\d{3})*,\d{2}(?:\s*[DC])?/gi;
   const idRe=/\b\d{12,13}\b/;
   const clean=s=>String(s||"").replace(/\s+/g," ").replace(/\b(?:Data|Descrição|ID da operação|Valor|Saldo)\b/gi," ").replace(/\s+/g," ").trim();
-  const isNoise=s=>!s||/^(?:\d+\s*\/\s*\d+|data geração:|mercado pago instituição|cpf\/cnpj:|período:|periodo:|entradas:|saídas:|saidas:|saldo inicial:|saldo final:|detalhe dos movimentos)/i.test(s);
-  function commit(date, block){
-    const normalized=normalizeDate(date); if(!normalized)return;
-    block=clean(block);
-    const id=block.match(idRe); if(!id)return;
-    const afterId=block.slice(id.index+id[0].length);
-    const values=[...afterId.matchAll(moneyRe)]; if(!values.length)return;
-    // O primeiro valor depois do ID é o lançamento; o segundo é o saldo acumulado.
-    const amount=parseMoney(values[0][0]); if(amount===null)return;
-    let description=clean(block.slice(0,id.index).replace(/^\d{2}[-/. ]\d{2}[-/. ]\d{4}\s*/,""));
-    if(!description)description="Movimentação bancária";
-    if(/^(saldo anterior|saldo do dia|saldo final|saldo disponível)$/i.test(description))return;
-    result.push({data:normalized,descricao:description,valor:amount,interno:/cofrinho da virada/i.test(description)});
+  const noise=s=>!s||/^(?:\d+\s*\/\s*\d+|data geração:|mercado pago instituição|cpf\/cnpj:|período:|periodo:|entradas:|saídas:|saidas:|saldo inicial:|saldo final:|detalhe dos movimentos)/i.test(s);
+  const title=s=>/^(?:pagamento|pix recebido|pix enviado|rendimentos|dinheiro retirado|dinheiro reservado|transferência recebida|saque|custo de saque|reembolso|compra)/i.test(s);
+  function commit(tx){
+    if(!tx||tx.done)return;
+    const date=normalizeDate(tx.date);if(!date)return;
+    const block=clean(tx.text),id=block.match(idRe);if(!id)return;
+    const after=block.slice(id.index+id[0].length),values=[...after.matchAll(moneyRe)];if(!values.length)return;
+    const amount=parseMoney(values[0][0]);if(amount===null)return;
+    let desc=clean(block.slice(0,id.index).replace(/^\d{2}[-/. ]\d{2}[-/. ]\d{4}\s*/,""));
+    if(!desc)desc="Movimentação bancária";
+    if(/^(saldo anterior|saldo do dia|saldo final|saldo disponível)$/i.test(desc))return;
+    result.push({data:date,descricao:desc,valor:amount,interno:/cofrinho da virada/i.test(desc)});
+    tx.resultIndex=result.length-1;tx.done=true;
   }
   let current=null;
   for(const original of lines){
-    const line=clean(original); if(isNoise(line))continue;
+    const line=clean(original);if(noise(line))continue;
     const dm=line.match(dateRe);
     if(dm){
-      if(current)commit(current.date,current.text);
+      if(current&&!current.done)commit(current);
+      current=null;
       current={date:dm[1],text:(prefix.splice(0).join(" ")+" "+(dm[2]||"")).trim()};
       continue;
     }
     if(!current){if(line)prefix.push(line);continue}
+    if(current.done){
+      // Complementos curtos como "TS LTDA" pertencem à descrição anterior.
+      // Um novo rótulo de operação inicia a descrição da próxima data.
+      if(title(line)){current=null;prefix.push(line)}
+      else if(result[current.resultIndex])result[current.resultIndex].descricao=clean(result[current.resultIndex].descricao+" "+line);
+      current=null;
+      continue;
+    }
     current.text+=" "+line;
     const pos=current.text.search(idRe);
-    if(pos>=0 && [...current.text.slice(pos).matchAll(moneyRe)].length>=2){
-      commit(current.date,current.text);current=null;
-    }
+    if(pos>=0&&[...current.text.slice(pos).matchAll(moneyRe)].length>=2)commit(current);
   }
-  if(current)commit(current.date,current.text);
+  if(current&&!current.done)commit(current);
   return result;
 }async function fingerprint(t){const raw=[currentUser.uid,t.data,t.descricao.toLowerCase().replace(/\s+/g," ").trim(),Number(t.valor).toFixed(2)].join("|");const bytes=new TextEncoder().encode(raw);const hash=await crypto.subtle.digest("SHA-256",bytes);return [...new Uint8Array(hash)].map(b=>b.toString(16).padStart(2,"0")).join("")}
 $("readBtn").onclick=async()=>{const file=$("pdf").files[0];if(!file)return notice("importMsg","Selecione um arquivo PDF primeiro.","error");if(file.type!=="application/pdf"&&!file.name.toLowerCase().endsWith(".pdf"))return notice("importMsg","O arquivo selecionado não é um PDF válido.","error");if(!currentUser)return notice("importMsg","Entre na sua conta antes de importar.","error");const btn=$("readBtn");btn.disabled=true;btn.textContent="Lendo PDF...";$("raw").textContent="Processando arquivo...";try{const task=pdfjsLib.getDocument({data:await file.arrayBuffer(),password:$("pdfPass").value||undefined});const pdf=await task.promise;const lines=await extractLines(pdf);$("raw").textContent=lines.join("\n")||"Nenhum texto selecionável encontrado.";if(!lines.length)throw new Error("O PDF não contém texto selecionável. Ele pode ser escaneado como imagem; OCR ainda não está habilitado nesta versão.");const transactions=extractTransactions(lines);$("preview").classList.remove("hidden");$("found").textContent=transactions.length;if(!transactions.length){$("newCount").textContent="0";$("dupes").textContent="0";throw new Error("Não identifiquei transações neste formato. Confira o texto bruto; nenhuma gravação foi feita.")}const known=new Set(liveTransactions.map(t=>t.id));const prepared=[];for(const t of transactions){const id=await fingerprint(t);if(!known.has(id)){known.add(id);prepared.push({id,...t})}}$("newCount").textContent=prepared.length;$("dupes").textContent=transactions.length-prepared.length;if(!prepared.length){notice("importMsg","Todas as transações deste arquivo já estão cadastradas. Nenhuma duplicata foi criada.","success");return}for(let i=0;i<prepared.length;i+=450){const batch=writeBatch(db);for(const t of prepared.slice(i,i+450)){const ref=doc(db,collectionName,t.id);batch.set(ref,{uid:currentUser.uid,data:t.data,descricao:t.descricao,valor:t.valor,valorFormatado:money(t.valor),arquivoOrigem:file.name,criadoEm:serverTimestamp()})}await batch.commit()}notice("importMsg",prepared.length+" transações novas gravadas no Firestore. As duplicadas foram ignoradas; a tabela será atualizada em tempo real.","success")}catch(e){console.error(e);let msg=e.message||String(e);if(e.name==="PasswordException"||e.code===1)msg="PDF protegido por senha. Confira a senha e tente novamente.";else if(/permission|insufficient|Missing or insufficient permissions/i.test(msg))msg="O Firestore recusou a gravação. Ative o Cloud Firestore e aplique as regras de segurança descritas no README.";notice("importMsg",msg,"error")}finally{btn.disabled=false;btn.textContent="Ler e sincronizar extrato"}};
