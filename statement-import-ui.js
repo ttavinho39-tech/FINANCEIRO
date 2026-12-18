@@ -55,7 +55,7 @@
   function showPreview(parsed, fileName) {
     current = { parsed: parsed, file: fileName };
     var rows = parsed.rows;
-    rows.forEach(function (r) { r.on = !r.duplicate && !r.internal && r.type !== "?"; });
+    rows.forEach(function (r) { r.on = !r.duplicate && r.type !== "?"; });
     host.hidden = false; host.textContent = "";
     host.appendChild(h("h3", 0, "Prévia da importação" + (parsed.bank.name ? " · " + parsed.bank.name : "") + " · " + parsed.format));
     var sum = h("div", "gi-sum"); host.appendChild(sum);
@@ -119,7 +119,8 @@
     if (!Array.isArray(S.tx)) S.tx = [];
     if (!Array.isArray(S.imports)) S.imports = [];
     chosen.forEach(function (r) {
-      var t = tx(r.date, r.desc, r.type === "e" ? "Entrada" : (r.cat === "Entrada" ? "Outros" : r.cat), accId, r.type, r.amount);
+      var t = tx(r.date, r.desc, r.internal ? "Transferência interna" : (r.type === "e" ? "Entrada" : (r.cat === "Entrada" ? "Outros" : r.cat)), accId, r.type, r.amount);
+      t.internal = !!r.internal;
       t.imp = id; S.tx.push(t);
     });
     S.imports.push({ id: id, at: new Date().toISOString().slice(0, 16), file: String(fileName).slice(0, 80), bank: parsed.bank.name || "", count: chosen.length });
