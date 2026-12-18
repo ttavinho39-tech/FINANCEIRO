@@ -1,5 +1,5 @@
-const CACHE_NAME = "minhas-financas-shell-v30";
-const APP_SHELL = ["./", "./index.html", "./manifest.webmanifest", "./icon.svg", "./statement-importer.js", "./statement-import-ui.js", "./guri-assistant.js", "./guri-futuro.css", "./guri-painel.js", "./fonts/chakra-petch-latin-600-normal.woff2", "./fonts/chakra-petch-latin-700-normal.woff2", "./fonts/space-grotesk-latin-400-normal.woff2", "./fonts/space-grotesk-latin-500-normal.woff2", "./fonts/space-grotesk-latin-700-normal.woff2"];
+const CACHE_NAME = "guri-firestore-shell-v31";
+const APP_SHELL = ["./", "./index.html", "./manifest.webmanifest", "./icon.svg"];
 
 self.addEventListener("install", (event) => {
   event.waitUntil(
