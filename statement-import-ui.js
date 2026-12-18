@@ -135,7 +135,7 @@
   // ---------- Fluxo de leitura ----------
   function onImport() {
     var file = $("statementFile").files && $("statementFile").files[0], m = msgEl();
-    if (!file) { m.textContent = "Escolha um arquivo PDF, OFX ou CSV primeiro."; return; }
+    if (!file) { m.textContent = "Escolha um arquivo PDF, OFX, CSV ou Excel primeiro."; return; }
     if (!canEdit()) { m.textContent = "Entre no seu próprio espaço para importar."; return; }
     var isPdf = /\.pdf$/i.test(file.name);
     var isExcel = /\.(xlsx|xls)$/i.test(file.name);
@@ -152,7 +152,7 @@
         return sheet && window.XLSX.utils.sheet_to_json(sheet, { header: 1, blankrows: false }).length > 1;
       });
       if (!sheetName) throw new Error("A planilha não contém uma aba com dados.");
-      var csv = window.XLSX.utils.sheet_to_csv(workbook.Sheets[sheetName], { FS: ",", RS: "\n", blankrows: false });
+      var csv = window.XLSX.utils.sheet_to_csv(workbook.Sheets[sheetName], { FS: ",", RS: "\n", blankrows: false, dateNF: "dd/mm/yyyy" });
       if (!csv.trim()) throw new Error("A aba selecionada está vazia.");
       return csv;
     });
