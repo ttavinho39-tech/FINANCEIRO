@@ -1,0 +1,3 @@
+[submodule "financial-planner"]
+	path = financial-planner
+	url = https://github.com/dflippojr/financial-planner.git
