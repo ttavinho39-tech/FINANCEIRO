@@ -1,0 +1,4 @@
+# Execução de teste do Stoic Budget como motor funcional do US GURI.
+# Requer clone com --recurse-submodules e arquivo .env preenchido.
+include:
+  - path: ./stoic-budget/docker-compose.yml

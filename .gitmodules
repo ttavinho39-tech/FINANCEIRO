@@ -1,0 +1,6 @@
+[submodule "stoic-budget"]
+	path = stoic-budget
+	url = https://github.com/stoic-budget/stoic-budget.git
+[submodule "financial-planner"]
+	path = financial-planner
+	url = https://github.com/dflippojr/financial-planner.git
