@@ -27,15 +27,15 @@ label{display:block;font-size:13px;color:var(--muted);margin:12px 0 6px}input{wi
 </section>
 <section class="card">
 <h2 style="margin:0 0 5px">Importar extrato PDF</h2><p class="muted small">Aceita PDFs com texto selecionável. PDF escaneado exige OCR e será identificado sem gerar lançamentos incorretos.</p>
-<div class="filebox"><label for="pdf">Arquivo PDF</label><input id="pdf" type="file" accept="application/pdf"><label for="pdfPass">Senha do PDF (se houver)</label><input id="pdfPass" type="password" placeholder="Opcional"><div class="actions"><button id="readBtn">Ler e sincronizar extrato</button><button id="clearPreview" class="secondary" type="button">Limpar prévia</button></div></div>
+<div class="filebox"><label for="pdf">Arquivo PDF</label><input id="pdf" type="file" accept="application/pdf"><label for="pdfPass">Senha do PDF (se houver)</label><input id="pdfPass" type="password" placeholder="Opcional"><div class="actions"><button id="readBtn">Importar extrato automaticamente</button></div></div>
 <div id="importMsg" class="notice hidden" aria-live="polite"></div>
-<div id="preview" class="hidden"><h3>Prévia do arquivo</h3><div class="grid"><div class="metric"><small>Transações encontradas</small><strong id="found">0</strong></div><div class="metric"><small>Novas para salvar</small><strong id="newCount">0</strong></div><div class="metric"><small>Duplicadas ignoradas</small><strong id="dupes">0</strong></div></div></div>
-<details style="margin-top:15px"><summary class="muted">Ver texto extraído para diagnóstico</summary><pre id="raw">Nenhum arquivo processado.</pre></details>
+
+
 </section>
 <section class="card">
 <div style="display:flex;justify-content:space-between;gap:12px;align-items:center;flex-wrap:wrap"><div><h2 style="margin:0">Transações sincronizadas</h2><p class="muted small" style="margin:5px 0 0">Atualização em tempo real pelo Cloud Firestore.</p></div><div class="status"><i class="dot ok"></i><span id="count">0 registros</span></div></div>
 <div class="grid" style="margin:16px 0"><div class="metric"><small>Entradas</small><strong id="income" class="pos">R$ 0,00</strong></div><div class="metric"><small>Saídas</small><strong id="expense" class="neg">R$ 0,00</strong></div><div class="metric"><small>Saldo líquido</small><strong id="balance">R$ 0,00</strong></div></div>
-<div class="tablewrap"><table><thead><tr><th>Data</th><th>Descrição</th><th>Origem</th><th class="right">Valor</th><th></th></tr></thead><tbody id="rows"><tr><td colspan="5" class="empty">Entre para carregar suas transações.</td></tr></tbody></table></div>
+<div class="tablewrap"><table><thead><tr><th>Data</th><th>Descrição</th><th>Origem</th><th class="right">Valor</th></tr></thead><tbody id="rows"><tr><td colspan="4" class="empty">Entre para carregar suas transações.</td></tr></tbody></table></div>
 </section>
 </main>
 <div class="foot">Guri Financeiro • Leitura local de PDF • Sincronização Firestore</div>
@@ -43,7 +43,7 @@ label{display:block;font-size:13px;color:var(--muted);margin:12px 0 6px}input{wi
 <script type="module">
 import {initializeApp} from "https://www.gstatic.com/firebasejs/10.12.5/firebase-app.js";
 import {getAuth,onAuthStateChanged,signInWithEmailAndPassword,sendPasswordResetEmail,signOut} from "https://www.gstatic.com/firebasejs/10.12.5/firebase-auth.js";
-import {getFirestore,collection,query,where,onSnapshot,doc,writeBatch,serverTimestamp,deleteDoc} from "https://www.gstatic.com/firebasejs/10.12.5/firebase-firestore.js";
+import {getFirestore,collection,query,where,onSnapshot,doc,writeBatch,serverTimestamp} from "https://www.gstatic.com/firebasejs/10.12.5/firebase-firestore.js";
 
 // Configuração do projeto Firebase já utilizado pela dashboard.
 const firebaseConfig={apiKey:"AIzaSyBGcEMHSSGaUcYrJa3ESBNQSLj2MbawexY",authDomain:"dashboard-financeira-2cb13.firebaseapp.com",projectId:"dashboard-financeira-2cb13",storageBucket:"dashboard-financeira-2cb13.firebasestorage.app",messagingSenderId:"935159273731",appId:"1:935159273731:web:101fb2ad89b9f23e1cf136"};
@@ -108,7 +108,53 @@ function extractTransactions(lines){
   if(current&&!current.done)commit(current);
   return result;
 }async function fingerprint(t){const raw=[currentUser.uid,t.data,t.descricao.toLowerCase().replace(/\s+/g," ").trim(),Number(t.valor).toFixed(2)].join("|");const bytes=new TextEncoder().encode(raw);const hash=await crypto.subtle.digest("SHA-256",bytes);return [...new Uint8Array(hash)].map(b=>b.toString(16).padStart(2,"0")).join("")}
-$("readBtn").onclick=async()=>{const file=$("pdf").files[0];if(!file)return notice("importMsg","Selecione um arquivo PDF primeiro.","error");if(file.type!=="application/pdf"&&!file.name.toLowerCase().endsWith(".pdf"))return notice("importMsg","O arquivo selecionado não é um PDF válido.","error");if(!currentUser)return notice("importMsg","Entre na sua conta antes de importar.","error");const btn=$("readBtn");btn.disabled=true;btn.textContent="Lendo PDF...";$("raw").textContent="Processando arquivo...";try{const task=pdfjsLib.getDocument({data:await file.arrayBuffer(),password:$("pdfPass").value||undefined});const pdf=await task.promise;const lines=await extractLines(pdf);$("raw").textContent=lines.join("\n")||"Nenhum texto selecionável encontrado.";if(!lines.length)throw new Error("O PDF não contém texto selecionável. Ele pode ser escaneado como imagem; OCR ainda não está habilitado nesta versão.");const transactions=extractTransactions(lines);$("preview").classList.remove("hidden");$("found").textContent=transactions.length;if(!transactions.length){$("newCount").textContent="0";$("dupes").textContent="0";throw new Error("Não identifiquei transações neste formato. Confira o texto bruto; nenhuma gravação foi feita.")}const known=new Set(liveTransactions.map(t=>t.id));const prepared=[];for(const t of transactions){const id=await fingerprint(t);if(!known.has(id)){known.add(id);prepared.push({id,...t})}}$("newCount").textContent=prepared.length;$("dupes").textContent=transactions.length-prepared.length;if(!prepared.length){notice("importMsg","Todas as transações deste arquivo já estão cadastradas. Nenhuma duplicata foi criada.","success");return}for(let i=0;i<prepared.length;i+=450){const batch=writeBatch(db);for(const t of prepared.slice(i,i+450)){const ref=doc(db,collectionName,t.id);batch.set(ref,{uid:currentUser.uid,data:t.data,descricao:t.descricao,valor:t.valor,valorFormatado:money(t.valor),arquivoOrigem:file.name,criadoEm:serverTimestamp()})}await batch.commit()}notice("importMsg",prepared.length+" transações novas gravadas no Firestore. As duplicadas foram ignoradas; a tabela será atualizada em tempo real.","success")}catch(e){console.error(e);let msg=e.message||String(e);if(e.name==="PasswordException"||e.code===1)msg="PDF protegido por senha. Confira a senha e tente novamente.";else if(/permission|insufficient|Missing or insufficient permissions/i.test(msg))msg="O Firestore recusou a gravação. Ative o Cloud Firestore e aplique as regras de segurança descritas no README.";notice("importMsg",msg,"error")}finally{btn.disabled=false;btn.textContent="Ler e sincronizar extrato"}};
-$("clearPreview").onclick=()=>{$("preview").classList.add("hidden");$("raw").textContent="Prévia limpa.";$("importMsg").classList.add("hidden")};
+$("readBtn").onclick=async()=>{
+ const file=$("pdf").files[0];
+ if(!file)return notice("importMsg","Selecione um arquivo PDF primeiro.","error");
+ if(file.type!=="application/pdf"&&!file.name.toLowerCase().endsWith(".pdf"))return notice("importMsg","O arquivo selecionado não é um PDF válido.","error");
+ if(!currentUser)return notice("importMsg","Entre na sua conta antes de importar.","error");
+ const btn=$("readBtn");btn.disabled=true;btn.textContent="Lendo e conferindo extrato...";
+ try{
+  const task=pdfjsLib.getDocument({data:await file.arrayBuffer(),password:$("pdfPass").value||undefined});
+  const pdf=await task.promise,lines=await extractLines(pdf);
+  if(!lines.length)throw new Error("O PDF não contém texto selecionável. Nenhum dado foi gravado.");
+  const transactions=extractTransactions(lines);
+  if(!transactions.length)throw new Error("Não consegui identificar os lançamentos deste PDF. Nenhum dado foi gravado.");
+  const official=extractStatementTotals(lines);
+  if(!official)throw new Error("Não encontrei o resumo oficial de entradas e saídas. A importação foi bloqueada para evitar valores errados.");
+  const cents=n=>Math.round(Number(n)*100);
+  const entries=transactions.filter(t=>t.valor>0).reduce((a,t)=>a+cents(t.valor),0);
+  const exits=transactions.filter(t=>t.valor<0).reduce((a,t)=>a+Math.abs(cents(t.valor)),0);
+  if(entries!==cents(official.entries)||exits!==cents(official.exits)){
+   throw new Error("O extrato não conciliou. O PDF informa entradas de "+money(official.entries)+" e saídas de "+money(official.exits)+", mas encontrei "+money(entries/100)+" e "+money(exits/100)+". Não gravei nada.");
+  }
+  if(official.opening!==null&&official.closing!==null&&cents(official.opening)+entries-exits!==cents(official.closing)){
+   throw new Error("O saldo inicial, as movimentações e o saldo final não fecham. Não gravei nada.");
+  }
+  const unique=new Map();
+  for(const t of transactions){const id=await fingerprint(t);if(!unique.has(id))unique.set(id,{id,...t})}
+  const prepared=[...unique.values()];
+  const sameFile=liveTransactions.filter(t=>t.arquivoOrigem===file.name);
+  const newIds=new Set(prepared.map(t=>t.id));
+  const stale=sameFile.filter(t=>!newIds.has(t.id));
+  const known=new Set(liveTransactions.filter(t=>t.arquivoOrigem!==file.name).map(t=>t.id));
+  const toWrite=prepared.filter(t=>!known.has(t.id));
+  const operations=[
+   ...stale.map(t=>({kind:"delete",ref:doc(db,collectionName,t.id)})),
+   ...toWrite.map(t=>({kind:"set",ref:doc(db,collectionName,t.id),data:{uid:currentUser.uid,data:t.data,descricao:t.descricao,valor:t.valor,operationId:t.operationId,interno:t.interno,valorFormatado:money(t.valor),arquivoOrigem:file.name,criadoEm:serverTimestamp()}}))
+  ];
+  for(let i=0;i<operations.length;i+=450){
+   const batch=writeBatch(db);
+   for(const op of operations.slice(i,i+450)){if(op.kind==="delete")batch.delete(op.ref);else batch.set(op.ref,op.data)}
+   await batch.commit();
+  }
+  notice("importMsg","Extrato conciliado automaticamente: "+prepared.length+" lançamentos. Entradas "+money(entries/100)+", saídas "+money(exits/100)+", saldo líquido "+money((entries-exits)/100)+". Nenhuma revisão manual necessária.","success");
+ }catch(e){
+  console.error(e);let msg=e.message||String(e);
+  if(e.name==="PasswordException"||e.code===1)msg="PDF protegido por senha. Confira a senha e tente novamente.";
+  else if(/permission|insufficient|Missing or insufficient permissions/i.test(msg))msg="O Firestore recusou a gravação. Confira se o banco e as regras estão ativados.";
+  notice("importMsg",msg,"error");
+ }finally{btn.disabled=false;btn.textContent="Importar extrato automaticamente"}
+};
 </script>
 </body></html>
