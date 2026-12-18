@@ -157,13 +157,19 @@
     normalized = normalized.replace(/^(?:[ \t]*\n)+/, "");
     var delimiter = sep ? sep[1] : ",";
     if (!sep) {
-      var counts = { ",": 0, ";": 0, "\t": 0 }, quoted = false;
-      for (var d = 0; d < normalized.length; d++) {
-        var ch = normalized[d];
-        if (ch === '"') { if (quoted && normalized[d + 1] === '"') d++; else quoted = !quoted; }
-        else if (!quoted) { if (ch === "\n") break; if (Object.prototype.hasOwnProperty.call(counts, ch)) counts[ch]++; }
-      }
-      delimiter = Object.keys(counts).sort(function(a,b){return counts[b]-counts[a];})[0];
+      // Ignora títulos/linhas introdutórias: escolhe a primeira linha com maior
+      // quantidade de separadores fora de aspas entre as primeiras 20 linhas.
+      var lines = normalized.split("\n").slice(0, 20), bestCount = -1;
+      lines.forEach(function(line) {
+        var counts = { ",": 0, ";": 0, "\t": 0 }, quoted = false;
+        for (var d = 0; d < line.length; d++) {
+          var ch = line[d];
+          if (ch === '"') { if (quoted && line[d + 1] === '"') d++; else quoted = !quoted; }
+          else if (!quoted && Object.prototype.hasOwnProperty.call(counts, ch)) counts[ch]++;
+        }
+        var candidate = Object.keys(counts).sort(function(a,b){return counts[b]-counts[a];})[0];
+        if (counts[candidate] > bestCount) { bestCount = counts[candidate]; delimiter = candidate; }
+      });
     }
     var matrix = [], row = [], cell = "", inQuotes = false, closedQuote = false;
     function finishCell() { row.push(cell.trim()); cell = ""; closedQuote = false; }
