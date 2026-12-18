@@ -1,49 +1,38 @@
-# Integração do Financial Planner — US GURI
+# Adoção do Stoic Budget — US GURI
 
-## Prioridade atual: importação confiável de extratos
+## Decisão
 
-O escopo desta etapa foi reduzido. **Não implementar XLS/XLSX agora.** O objetivo é fazer CSV e OFX importarem lançamentos reais corretamente, sem perder transações e sem criar duplicidades.
+O Stoic Budget passa a ser a base escolhida para a importação e gestão financeira. O Financial Planner foi descartado para esta integração. O projeto original US GURI continua preservado na branch e na produção.
 
-Critérios obrigatórios para considerar a importação funcional:
+- Repositório upstream: https://github.com/stoic-budget/stoic-budget
+- Código incluído como submódulo em `stoic-budget/`
+- Commit upstream fixado: `28782ec6271f247f84e73d3139c8789eff807c96`
+- Licença upstream declarada: MIT
 
-1. Ler CSVs bancários com separador vírgula ou ponto e vírgula, cabeçalhos em português e variações comuns de exportação.
-2. Interpretar corretamente datas brasileiras (DD/MM/AAAA) e valores com vírgula decimal e ponto de milhar, sem confundir débito e crédito.
-3. Reconhecer colunas de valor único ou colunas separadas de débito/crédito; manter o sinal correto de despesas e receitas.
-4. Ler OFX de bancos/cartões, inclusive formatos SGML e XML suportados pelo parser.
-5. Mostrar prévia com contagem de lançamentos válidos, inválidos e duplicados, explicando erros por linha.
-6. Detectar duplicados de forma idempotente ao reimportar o mesmo extrato, sem descartar duas compras legítimas iguais feitas no mesmo dia.
-7. Importar automaticamente todas as linhas válidas após a prévia; não exigir confirmação manual individual de cada gasto.
-8. Testar com arquivos sintéticos que reproduzam formatos reais de bancos brasileiros e com reimportação do mesmo arquivo.
-9. Não transformar o sistema em leitor de PDF. PDF fica fora desta etapa.
+## O que já existe no Stoic
 
-## Estado da integração
+- Importação de CSV e OFX/QFX, além de outros formatos.
+- Detecção de arquivo repetido por hash e identificação de linhas duplicadas entre extratos sobrepostos.
+- Pré-configurações CSV para bancos suportados e leitor genérico para outros CSV.
+- Workspaces com convites e papéis para uso individual, doméstico ou em equipe.
+- Aplicação full-stack com frontend, backend, PostgreSQL e Redis; não é um site estático que possa ser publicado diretamente no GitHub Pages.
 
-O repositório upstream foi ligado como submódulo Git em `financial-planner/`, fixado no commit `55ed9fe9f9fc92dfa299159f78933a71ea610b53`. O código original da dashboard US GURI permanece intacto nesta branch.
+## Atenção ao Brasil
 
-Upstream: https://github.com/dflippojr/financial-planner
+A lista upstream consultada apresenta parser PDF nativo para Banco do Brasil, mas não lista presets CSV brasileiros específicos. Para outros bancos, o caminho inicial é importar CSV genérico ou OFX. Precisamos validar o arquivo real do banco utilizado antes de afirmar compatibilidade.
 
-O upstream já contém parser CSV/OFX, prévia, mapeamento de colunas, fingerprint por conta/data/valor/descrição e testes de deduplicação. Isso é uma base de implementação, não prova de que os extratos específicos do usuário já funcionam. O importador também possui limites e validações de moeda que precisam ser adaptados.
+## Escopo imediato
 
-## Requisitos antes de produção
+1. Substituir o importador próprio US GURI pelo fluxo de importação do Stoic, sem alterar a dashboard publicada até a validação.
+2. Executar localmente a stack oficial do Stoic com Docker Compose e suas dependências.
+3. Testar CSV e OFX brasileiros: datas DD/MM/AAAA, valores com vírgula decimal, separador ponto e vírgula, descrições, débito/crédito e moeda BRL.
+4. Confirmar que a reimportação do mesmo arquivo não duplica lançamentos e que linhas iguais legítimas não são descartadas incorretamente.
+5. Validar workspace com quatro participantes e totais compartilhados.
+6. Só então preparar hospedagem persistente com HTTPS e backups.
 
-1. **BRL:** o upstream atualmente força `Account.currency = USD` com uma constraint de banco. Adaptar modelo, migrations, validações, importadores, cálculos, relatórios e testes para BRL.
-2. **Quatro participantes:** usar Household/Membership e contas compartilhadas com escopo household; testar acesso dos quatro membros e totais consolidados.
-3. **Importação:** priorizar CSV e OFX conforme os critérios acima. XLS/XLSX não faz parte do escopo atual.
-4. **Deploy:** aplicação Django + PostgreSQL + Docker Compose; GitHub Pages não hospeda o backend. Requer host com Docker, volume persistente, HTTPS, backups e variáveis secretas.
-5. **Visual:** integrar identidade US GURI sem quebrar os fluxos de importação.
+## Limites e segurança
 
-## Segurança e dados
-
-- Não inserir extratos reais, senhas, tokens, chaves ou arquivos .env no Git.
-- Usar dados sintéticos para testes automatizados.
-- Não apontar produção para a base antiga até concluir migração e validar backup/restauração.
-- Não publicar como pronto enquanto testes de BRL, CSV/OFX, login e persistência não passarem.
-
-## Próxima sequência técnica
-
-1. Adaptar BRL no domínio financeiro.
-2. Executar e corrigir os testes existentes de CSV/OFX.
-3. Criar testes de importação com formatos brasileiros variados (vírgula decimal, separador ;, datas DD/MM/AAAA, débito/crédito).
-4. Validar reimportação e deduplicação.
-5. Testar household com quatro membros.
-6. Integrar o tema US GURI e preparar deploy.
+- O submódulo apenas referencia o código upstream; ele não instala nem publica o aplicativo.
+- Não enviar extratos reais, credenciais, tokens ou arquivos .env ao Git.
+- Não apontar a produção para o novo sistema antes de testar importação, login, permissões e persistência.
+- A dashboard atual permanece intacta até a migração ser aprovada.
