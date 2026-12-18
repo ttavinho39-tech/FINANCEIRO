@@ -55,12 +55,11 @@
   function showPreview(parsed, fileName) {
     current = { parsed: parsed, file: fileName };
     var rows = parsed.rows;
-    rows.forEach(function (r) { var high = Number(r.amount) >= 1000; r.on = !r.duplicate && !r.internal && !r.review && r.type !== "?" && !high; if (high) { r.review = true; r.note = "Valor alto (R$ 1.000 ou mais): confira o valor e se é entrada ou saída antes de importar."; } });
+    rows.forEach(function (r) { r.on = !r.duplicate && !r.internal && r.type !== "?"; });
     host.hidden = false; host.textContent = "";
     host.appendChild(h("h3", 0, "Prévia da importação" + (parsed.bank.name ? " · " + parsed.bank.name : "") + " · " + parsed.format));
     var sum = h("div", "gi-sum"); host.appendChild(sum);
     parsed.warnings.forEach(function (w) { host.appendChild(h("div", "gi-warn", "• " + w)); });
-    if (rows.some(function (r) { return Number(r.amount) >= 1000; })) host.appendChild(h("div", "gi-warn", "⚠️ Todo lançamento de R$ 1.000 ou mais, seja entrada ou saída, fica desmarcado para revisão. Isso evita salvar automaticamente valores altos que possam ter sido lidos incorretamente do PDF. Confira o valor, descrição e tipo antes de marcar."));
     if (parsed.rejected.length) {
       var det = h("details"); det.appendChild(h("summary", 0, parsed.rejected.length + " linha(s) recusada(s) — ver motivos"));
       parsed.rejected.slice(0, 50).forEach(function (r) { det.appendChild(h("div", "gi-warn", "Linha " + r.line + ": " + r.reason + (r.text ? " (" + r.text + ")" : ""))); });
