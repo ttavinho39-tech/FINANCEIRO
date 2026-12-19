@@ -162,6 +162,29 @@
       var parserName = isExcel ? file.name + ".csv" : file.name;
       var parsed = G.parseStatement(text, parserName, { year: new Date().getFullYear() });
       G.markDuplicates(parsed.rows, S.tx || []);
+      // Mercado Pago: importar automaticamente somente quando a soma das 111 (ou N)
+      // movimentações bate exatamente com os totais oficiais do PDF, sem linhas recusadas,
+      // sem direção desconhecida e com uma única conta de destino configurada.
+      var verifiedMercadoPago = isPdf &&
+        parsed.bank.id === "mercado-pago" &&
+        parsed.format === "PDF" &&
+        parsed.warnings.some(function (w) { return /^Conferência Mercado Pago OK:/.test(w); }) &&
+        parsed.rows.length > 0 &&
+        parsed.rejected.length === 0 &&
+        parsed.rows.every(function (r) { return r.type === "e" || r.type === "g"; }) &&
+        Array.isArray(S.accounts) && S.accounts.length === 1;
+      if (verifiedMercadoPago) {
+        var freshRows = parsed.rows.filter(function (r) { return !r.duplicate; });
+        if (freshRows.length) {
+          m.textContent = "Totais do PDF conferidos. Importando automaticamente os lançamentos novos...";
+          commit(freshRows, S.accounts[0].id, parsed, file.name, parsed.rows.length);
+        } else {
+          m.textContent = "Extrato conferido: todos os lançamentos já constam na dashboard. Nenhum duplicado foi importado.";
+          host.hidden = true;
+          $("statementFile").value = "";
+        }
+        return;
+      }
       if (!parsed.rows.length) {
         host.hidden = false; host.textContent = ""; host.appendChild(h("h3", 0, "Nenhum lançamento encontrado"));
         parsed.warnings.forEach(function (w) { host.appendChild(h("div", "gi-warn", "• " + w)); });
