@@ -122,7 +122,7 @@
       date: o.date, desc: desc, amount: Math.round(Math.abs(o.amount) * 100) / 100,
       type: type, cat: type === "e" ? "Entrada" : smartCategory(desc),
       bank: o.bank || "", source: o.source || "", raw: o.raw || "",
-      review: type === "?" || !!note, note: note, internal: RE_INTERNAL.test(normalizedDesc), duplicate: false
+      review: type === "?", note: note, internal: RE_INTERNAL.test(normalizedDesc), duplicate: false
     };
     return row;
   }
