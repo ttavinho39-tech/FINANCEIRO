@@ -226,7 +226,7 @@ test("Mercado Pago PDF: confere totais oficiais e observações não exigem revi
     "Saidas: R$ -15,00",
     "05-11-2026 Pix recebido Ana Teste 123456789012 R$ 100,00 R$ 100,00",
     "06-11-2026 Pagamento de fatura Cartão de crédito 123456789013 R$ -15,00 R$ 85,00"
-  ].join("\\n");
+  ].join("\n");
   const r = G.parseStatement(pdf, "extrato-mercado-pago.pdf");
   assert.strictEqual(r.rows.length, 2);
   assert.ok(r.warnings.some(w => /Conferência Mercado Pago OK/.test(w)));
