@@ -219,5 +219,21 @@ test("reimportar o mesmo arquivo marca tudo como duplicado", () => {
   assert.ok(second.every(r => r.duplicate));
 });
 
+test("Mercado Pago PDF: confere totais oficiais e observações não exigem revisão manual", () => {
+  const pdf = [
+    "Mercado Pago",
+    "Entradas: R$ 100,00",
+    "Saidas: R$ -15,00",
+    "05-11-2026 Pix recebido Ana Teste 123456789012 R$ 100,00 R$ 100,00",
+    "06-11-2026 Pagamento de fatura Cartão de crédito 123456789013 R$ -15,00 R$ 85,00"
+  ].join("\\n");
+  const r = G.parseStatement(pdf, "extrato-mercado-pago.pdf");
+  assert.strictEqual(r.rows.length, 2);
+  assert.ok(r.warnings.some(w => /Conferência Mercado Pago OK/.test(w)));
+  assert.strictEqual(r.rows[1].type, "g");
+  assert.strictEqual(r.rows[1].review, false);
+  assert.ok(r.rows[1].note);
+});
+ 
 console.log("\n" + ok + " passaram, " + fail + " falharam.");
 process.exit(fail ? 1 : 0);
