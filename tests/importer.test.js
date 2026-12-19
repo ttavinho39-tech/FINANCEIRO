@@ -108,7 +108,7 @@ test("Mercado Pago PDF: descrição antes da data não contamina a movimentaçã
 });
 
 
-test("Mercado Pago: fatura de cartão, parcela de empréstimo e saque exigem conferência", () => {
+test("Mercado Pago: avisos de fatura, empréstimo e saque não bloqueiam importação", () => {
   const pdf = [
     "Mercado Pago",
     "Pagamento de fatura Cartão",
@@ -125,9 +125,9 @@ test("Mercado Pago: fatura de cartão, parcela de empréstimo e saque exigem con
   ].join("\n");
   const r = G.parseStatement(pdf, "mercado-pago.pdf", { year: 2026 });
   assert.strictEqual(r.rows.length, 5);
-  assert.ok(r.rows[0].review && /Fatura de cartão/.test(r.rows[0].note));
-  assert.ok(r.rows[1].review && /empréstimo/.test(r.rows[1].note));
-  assert.ok(r.rows[2].review && /Saque em dinheiro/.test(r.rows[2].note));
+  assert.ok(!r.rows[0].review && /Fatura de cartão/.test(r.rows[0].note));
+  assert.ok(!r.rows[1].review && /empréstimo/.test(r.rows[1].note));
+  assert.ok(!r.rows[2].review && /Saque em dinheiro/.test(r.rows[2].note));
   assert.strictEqual(r.rows[3].type, "e");
   assert.strictEqual(r.rows[4].type, "e");
 });
