@@ -1,0 +1,24 @@
+name: Finparser API build
+on:
+  push:
+    paths:
+      - "services/statement-reader/**"
+      - ".github/workflows/finparser-api.yml"
+  pull_request:
+    paths:
+      - "services/statement-reader/**"
+      - ".github/workflows/finparser-api.yml"
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.24.x"
+      - name: Test parser integration
+        working-directory: services/statement-reader
+        run: go test ./...
+      - name: Build API
+        working-directory: services/statement-reader
+        run: go build ./...
