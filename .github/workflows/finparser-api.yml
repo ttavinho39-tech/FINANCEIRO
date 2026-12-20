@@ -20,6 +20,8 @@ jobs:
       - name: Resolve Go dependencies
         working-directory: services/statement-reader
         run: go mod tidy
+      - name: Check browser scripts
+        run: node --check statement-importer.js && node --check statement-import-ui.js
       - name: Test parser integration
         working-directory: services/statement-reader
         run: go test ./...
