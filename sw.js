@@ -1,4 +1,4 @@
-const CACHE_NAME = "guri-firestore-shell-v37";
+const CACHE_NAME = "guri-firestore-shell-v38";
 const APP_SHELL = ["./", "./index.html", "./manifest.webmanifest", "./icon.svg"];
 
 self.addEventListener("install", (event) => {
