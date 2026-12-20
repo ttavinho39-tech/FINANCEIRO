@@ -2,40 +2,40 @@
 
 Dashboard financeira compartilhada para Vieira, Cauã, Dilo e Vareio.
 
-## Configuração atual
-- Front-end HTML preservado em `index.html`.
+## Aplicação
+- Front-end estático em index.html, publicado pelo GitHub Pages.
 - Firebase Authentication com e-mail e senha.
-- Firebase **Realtime Database** no projeto `dashboard-financeira-2cb13`.
-- Os dados de cada pessoa ficam em `spaces/{pessoa}`; o vínculo de usuário fica em `userProfiles/{uid}`.
+- Firebase Realtime Database no projeto dashboard-financeira-2cb13.
+- Dados pessoais separados em spaces/{pessoa}; vínculo de login em userProfiles/{uid}.
 
-## Importação de extratos — Fase 1
-A branch `melhorias-fase1` adiciona um importador local para PDF (texto extraível), CSV e OFX, com reconhecimento inicial de Inter, Mercado Pago, PicPay, Itaú, Bradesco e Nubank.
+## Leitura de extratos — Finparser
+A importação usa a biblioteca open-source finparser-lib (https://github.com/gustavoz65/finparser-lib), executada no serviço Go em services/statement-reader.
 
-O fluxo oferece prévia antes de salvar, edição de descrição/categoria/tipo/conta, identificação de possíveis duplicados, histórico, desfazer uma importação e exclusão em lote. Os arquivos são processados no navegador; não são enviados a um serviço externo.
+Formatos aceitos: PDF com camada de texto, OFX, CSV, XLSX, HTML, QIF, ISO 20022 e MT940 (conforme a detecção da biblioteca). Arquivos são recebidos em memória, processados e descartados; não são gravados no Firebase nem em armazenamento permanente.
 
-### Testar localmente
+O serviço devolve transações normalizadas, totais de entradas/saídas e o resultado de Statement.Reconcile(). Se os saldos do extrato não fecharem, a interface bloqueia a importação. Quando o extrato não contém saldos suficientes para conferir, a interface informa que a validação é parcial ou indisponível e exige revisão da prévia.
+
+Limitações:
+- PDF escaneado sem camada de texto não tem OCR nesta versão.
+- Excel binário antigo .xls não é suportado; salve como .xlsx ou exporte CSV.
+- A biblioteca declara fixtures bancários sintéticos; cada layout real deve ser validado com extratos de teste antes de ser considerado plenamente compatível.
+- O Finparser não garante leitura perfeita de todo banco/layout; a conferência de saldo é o critério de segurança quando o extrato fornece saldos.
+
+## Executar o serviço localmente
 ```bash
-python3 -m http.server 8080
-# abra http://localhost:8080
-node tests/importer.test.js
+cd services/statement-reader
+go run .
 ```
+O serviço escuta em PORT (padrão 8000). Endpoint de saúde: GET /health. Importação: POST /v1/parse com multipart field file.
 
-Os testes usam somente dados fictícios. O importador não foi validado com extratos reais nem com os quatro logins em navegador. PDFs escaneados dependem do OCR existente no app; prefira OFX ou CSV quando disponíveis.
+## Publicação
+O Render usa render.yaml e constrói services/statement-reader/Dockerfile. O front-end chama:
+https://us-guri-statement-reader.onrender.com/v1/parse
+
+Configure CORS_ORIGINS no Render com a origem exata da dashboard, por exemplo https://ttavinho39-tech.github.io. Se estiver vazio, o serviço aceita CORS de qualquer origem (sem credenciais). O serviço não exige chave embutida no JavaScript público.
 
 ## Segurança do Firebase
-**Não publique regras de banco a partir deste pacote sem revisão.** Os arquivos de regras propostos no ZIP não foram instalados nem aplicados. Consulte `docs/SEGURANCA-FIREBASE.md`, faça backup do Realtime Database e teste as permissões no Rules Playground antes de qualquer publicação.
+Não publique regras de banco sem revisão. Faça backup do Realtime Database e teste permissões no Rules Playground antes de alterar regras. A configuração Firebase no front-end é pública por natureza; a proteção depende das regras corretas e do controle de acesso.
 
-A configuração do Firebase no front-end é pública por natureza; a proteção dos dados depende das regras corretas do Realtime Database e do controle de acesso.
-
-## Notificações no celular
-A central de avisos locais observa novos lançamentos dos outros integrantes enquanto a dashboard está aberta; pode exibir alertas do aparelho mediante permissão. O histórico é local ao dispositivo e não há entrega quando a página está fechada/suspensa. Consulte `docs/NOTIFICACOES-PUSH.md`. Nenhum faturamento foi ativado.
-
-## Integrações externas
-Open Finance e WhatsApp **não estão implementados**. Consulte `docs/INTEGRACOES.md`: ambos exigem backend e credenciais, e podem gerar custos.
-
-## Publicação e rollback
-Esta branch é uma proposta para revisão. A dashboard publicada continua na `main`; só publique depois de revisar o diff, testar os quatro logins e aprovar as regras de segurança. Para reverter uma futura integração, prefira `git revert <commit>` e atualize a versão do cache em `sw.js`.
-
-
-## Assistente IA
-O chat integrado usa uma chave Gemini pessoal, mantida apenas na sessão do navegador. A opção de contexto financeiro é desligada por padrão e, quando ativada, compartilha apenas um resumo do espaço pessoal com o Gemini. Não há faturamento automático nem integração com Firebase para IA. Veja [docs/ASSISTENTE-IA.md](docs/ASSISTENTE-IA.md) para ativação, limites e privacidade.
+## Integrações
+Open Finance e WhatsApp não estão implementados. Consulte docs/INTEGRACOES.md.
