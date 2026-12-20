@@ -703,11 +703,10 @@ main{max-width:980px;padding:22px 18px 42px}
 <details class="card details-card" id="statementImport">
   <summary>Importar extrato bancário (grátis)</summary>
   <div class="details-body">
-    <p class="form-help">Importe PDF, OFX, CSV ou planilha Excel (.xlsx). Também pode abrir o extrato no Excel, organizar as colunas e importar a própria planilha. Para melhor precisão, prefira OFX/CSV ou Excel com colunas Data, Descrição e Valor. Confira os lançamentos antes de salvar. A leitura é feita no seu navegador; nunca informe sua senha bancária aqui.</p>
+    <p class="form-help">Importe PDF digital, OFX, CSV ou Excel (.xlsx). O arquivo é enviado ao serviço Finparser, processado em memória e não é salvo. A prévia mostra entradas, saídas e conferência de saldo antes de qualquer gravação. PDFs escaneados e Excel antigo (.xls) não são suportados. Nunca informe sua senha bancária aqui.</p>
     <label for="statementFile">Arquivo PDF, OFX, CSV ou Excel (.xlsx)</label>
-    <input id="statementFile" type="file" accept=".pdf,.ofx,.csv,.xlsx,.xls,application/pdf,text/csv,application/x-ofx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel">
+    <input id="statementFile" type="file" accept=".pdf,.ofx,.csv,.txt,.xlsx,application/pdf,text/csv,application/x-ofx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet">
     <button type="button" class="go" id="importStatement">Importar lançamentos</button>
-    <button type="button" class="go" id="copyPdfText" style="margin-top:8px;background:#303943;color:#f1f4f7">Extrair texto do PDF para diagnóstico</button>
     <p class="msg" id="importMsg" role="status"></p>
   </div>
 </details>
@@ -762,8 +761,6 @@ main{max-width:980px;padding:22px 18px 42px}
 <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-database-compat.js"></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
 <script>
 // PREENCHER com a configuração do seu projeto Firebase quando ele for criado.
 var firebaseConfig = {
@@ -1369,244 +1366,6 @@ $("loginForm").addEventListener("submit",function(ev){
   }).finally(function(){$("loginButton").disabled=false});
 });
 
-function csvCells(line,delimiter){
-  var out=[],cell="",quoted=false;
-  for(var i=0;i<line.length;i++){
-    var ch=line[i];
-    if(ch==='"'&&quoted&&line[i+1]==='"'){cell+='"';i++}
-    else if(ch==='"'){quoted=!quoted}
-    else if(ch===delimiter&&!quoted){out.push(cell.trim());cell=""}
-    else{cell+=ch}
-  }
-  out.push(cell.trim());return out;
-}
-function parseStatementDate(raw){
-  raw=String(raw||"").trim();
-  var m=raw.match(/^(\d{4})[-/](\d{1,2})[-/](\d{1,2})/);
-  if(m)return m[1]+"-"+String(m[2]).padStart(2,"0")+"-"+String(m[3]).padStart(2,"0");
-  m=raw.match(/^(\d{1,2})[/. -](\d{1,2})[/. -](\d{2,4})/);
-  if(m){var y=m[3].length===2?"20"+m[3]:m[3];return y+"-"+String(m[2]).padStart(2,"0")+"-"+String(m[1]).padStart(2,"0")}
-  return "";
-}
-function normalizeStatementHeader(value){
-  return String(value||"").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[^a-z0-9]/g,"");
-}
-function parseStatementMoney(value){
-  var raw=String(value==null?"":value).trim();
-  if(!raw||/^(--|—|n\/?a)$/i.test(raw))return null;
-  var negative=/^\(.*\)$/.test(raw)||/^-/.test(raw)||/\b(d|deb|debit|saida|saída)\s*$/i.test(raw);
-  raw=raw.replace(/[()]/g,"").replace(/R\$\s*/gi,"").replace(/\s/g,"").replace(/[^\d,.-]/g,"");
-  if(!raw||!/\d/.test(raw))return null;
-  if(raw.indexOf(",")>=0&&raw.indexOf(".")>=0){
-    if(raw.lastIndexOf(",")>raw.lastIndexOf("."))raw=raw.replace(/\./g,"").replace(",",".");
-    else raw=raw.replace(/,/g,"");
-  }else if(raw.indexOf(",")>=0)raw=raw.replace(/\./g,"").replace(",",".");
-  var n=Number(raw);
-  if(!isFinite(n))return null;
-  return negative?-Math.abs(n):n;
-}
-function statementTransactions(text,fileName){
-  var rows=[],source=String(text||"").replace(/^\uFEFF/,"");
-  var isOfx=/\.ofx$/i.test(fileName)||/<OFX[\s>]/i.test(source);
-  if(isOfx){
-    var blocks=source.match(/<STMTTRN>[\s\S]*?(?=<STMTTRN>|<\/BANKTRANLIST>|$)/gi)||[];
-    blocks.forEach(function(block){
-      function tag(name){var m=block.match(new RegExp("<"+name+">([^<\\r\\n]+)","i"));return m?m[1].trim():""}
-      var amount=parseStatementMoney(tag("TRNAMT"));
-      var dateRaw=tag("DTPOSTED"),date=parseStatementDate(dateRaw.slice(0,8).replace(/^(\d{4})(\d{2})(\d{2})$/,"$1-$2-$3"));
-      var desc=tag("NAME")||tag("MEMO")||tag("TRNTYPE")||"Movimentação bancária";
-      if(date&&amount!==null&&amount!==0)rows.push({date:date,desc:desc,amount:Math.abs(amount),type:amount>0?"e":"g"});
-    });
-    if(!rows.length)throw new Error("O arquivo OFX foi aberto, mas não encontrei transações STMTTRN com data e valor.");
-    return rows;
-  }
-  var lines=source.split(/\r?\n/).filter(function(x){return x.trim()});
-  if(lines.length<2)throw new Error("O CSV está vazio ou não tem linhas de movimentações.");
-  var delimiters=[",",";","\t"],delimiter=",",best=-1;
-  lines.slice(0,12).forEach(function(line){
-    delimiters.forEach(function(d){
-      var count=csvCells(line,d).length;
-      if(count>best){best=count;delimiter=d}
-    });
-  });
-  var headerRow=-1,headers=[];
-  for(var h=0;h<Math.min(lines.length,15);h++){
-    var candidate=csvCells(lines[h],delimiter).map(normalizeStatementHeader);
-    var hasDate=candidate.some(function(x){return /data|date/.test(x)});
-    var hasAmount=candidate.some(function(x){return /valor|value|amount|settlementnet|credit|debit|entrada|saida/.test(x)});
-    if(hasDate&&hasAmount){headerRow=h;headers=candidate;break}
-  }
-  if(headerRow<0)throw new Error("Não identifiquei o cabeçalho do CSV. Procure as colunas de data e valor; bancos podem incluir linhas de título antes da tabela.");
-  function idx(names){
-    for(var i=0;i<names.length;i++){var n=headers.indexOf(names[i]);if(n>=0)return n}
-    return -1;
-  }
-  function idxLike(patterns){
-    for(var i=0;i<headers.length;i++)if(patterns.some(function(re){return re.test(headers[i])}))return i;
-    return -1;
-  }
-  var dateIdx=idx(["data","date","datamovimento","posteddate","createdat","createddate","transactiondate","settlementdate","datatransacao","datahora"]);
-  var descIdx=idx(["descricao","historico","description","memo","lancamento","estabelecimento","title","name","counterpartyname","merchant","beneficiary","payername","detalhe","detalhes","historico1"]);
-  var valueIdx=idx(["valor","value","amount","valordocumento","transactionamount","settlementnetamount","netamount","valorliquido","valordatransacao","valortransacao","valorbruto"]);
-  var typeIdx=idx(["tipo","type","natureza","operacao","transactiontype","tipotransacao","operation","direction","debitcredit","creditdebit"]);
-  var statusIdx=idx(["status","situacao","situacaooperacao","transactionstatus"]);
-  var creditIdx=idx(["credito","credit","entrada","creditamount","valorcredito"]);
-  var debitIdx=idx(["debito","debit","saida","debitamount","valordebito"]);
-  if(dateIdx<0)dateIdx=idxLike([/data/,/date/]);
-  if(valueIdx<0)valueIdx=idxLike([/valor/,/amount/,/settlementnet/]);
-  if(descIdx<0)descIdx=idxLike([/descri/,/histor/,/memo/,/title/,/merchant/,/estabelec/,/counterparty/]);
-  if(typeIdx<0)typeIdx=idxLike([/tipo/,/type/,/natureza/,/operacao/,/direction/]);
-  if(statusIdx<0)statusIdx=idxLike([/status/,/situacao/]);
-  var bank=/inter/i.test(fileName)?"Inter":/mercado.?pago|mercadopago/i.test(fileName)?"Mercado Pago":/picpay/i.test(fileName)?"PicPay":/itau|ita[uú]/i.test(fileName)?"Itaú":/bradesco/i.test(fileName)?"Bradesco":/nubank|nu.?bank/i.test(fileName)?"Nubank":"";
-  var body=lines.slice(headerRow+1);
-  body.forEach(function(line){
-    var c=csvCells(line,delimiter),date=parseStatementDate(c[dateIdx]);
-    if(!date)return;
-    var typeText=typeIdx>=0?String(c[typeIdx]||"").toLowerCase():"";
-    var statusText=statusIdx>=0?String(c[statusIdx]||"").toLowerCase():"";
-    if(/cancelad|recusad|rejeitad|estornad|pendente|em analise|em análise|void|canceled|cancelled|rejected|pending/.test(statusText))return;
-    var amount=null;
-    if(creditIdx>=0||debitIdx>=0){
-      var cr=creditIdx>=0?parseStatementMoney(c[creditIdx]):null;
-      var dbt=debitIdx>=0?parseStatementMoney(c[debitIdx]):null;
-      if(cr!==null&&cr!==0)amount=Math.abs(cr);
-      else if(dbt!==null&&dbt!==0)amount=-Math.abs(dbt);
-    }
-    if(amount===null&&valueIdx>=0)amount=parseStatementMoney(c[valueIdx]);
-    if(amount===null||amount===0)return;
-    var description=descIdx>=0?String(c[descIdx]||"").trim():"";
-    if(!description){
-      var fallback=c.filter(function(v,i){return i!==dateIdx&&i!==valueIdx&&String(v||"").trim()}).slice(0,2);
-      description=fallback.join(" · ");
-    }
-    if(!description)description=bank?"Movimentação "+bank:"Movimentação bancária";
-    var incomeWords=/credito|credit|entrada|receb|deposit|cashback|rendimento|settlement|income|pix recebido|transferencia recebida|^c$/.test(typeText);
-    var expenseWords=/debito|debit|saida|despesa|pagamento|compra|withdrawal|payout|refund|expense|pix enviado|transferencia enviada|saque|^d$/.test(typeText);
-    var income=amount>0;
-    if(expenseWords&&!incomeWords)income=false;
-    else if(incomeWords&&!expenseWords)income=true;
-    rows.push({date:date,desc:description.slice(0,120),amount:Math.abs(amount),type:income?"e":"g"});
-  });
-  if(!rows.length){
-    var sample=csvCells(lines[headerRow],delimiter).slice(0,8).join(", ");
-    throw new Error("Reconheci o CSV"+(bank?" do "+bank:"")+", mas não encontrei linhas válidas. Cabeçalho lido: "+sample+". Confira se o arquivo contém movimentações concluídas.");
-  }
-  return rows;
-}
-function classifyPdfStatementLine(line){
-  var lower=line.toLowerCase();
-  if(/\b(credito|crédito|recebido|recebimento|pix recebido|transferencia recebida|transferência recebida|deposito|depósito|salario|salário|estorno|cashback|rendimento|entrada)\b/.test(lower)||/\b(c)\s*$/.test(lower))return "e";
-  if(/\b(debito|débito|compra|pagamento|saque|tarifa|anuidade|enviado|envio|pix\s+realizado|pix\s+enviado|transferencia\s+enviada|transferência\s+enviada|boleto)\b/.test(lower)||/\b(d)\s*$/.test(lower))return "g";
-  return "";
-}
-function pdfStatementTransactions(text){
-  var rows=[],lines=String(text||"").split(/\n+/),blocks=[],current=null;
-  var dateRe=/^\s*(\d{2}-\d{2}-\d{4}|\d{2}\/\d{2}\/\d{4}|\d{2}\/\d{2}\/\d{2}|\d{4}-\d{2}-\d{2})\b/;
-  lines.forEach(function(raw){
-    var line=String(raw||"").replace(/\s+/g," ").trim();
-    if(!line||/^\d+\/\d+$/i.test(line)||/^(data\s+descri|data\s+data\s+descri|id da opera|valor\s+saldo)/i.test(line))return;
-    var dm=line.match(dateRe);
-    if(dm){if(current)blocks.push(current);current={date:dm[1],parts:[line.slice(dm[0].length).trim()]};}
-    else if(current)current.parts.push(line);
-  });
-  if(current)blocks.push(current);
-  var moneyRe=/-?\s*R\$\s*-?\s*\d{1,3}(?:\.\d{3})*,\d{2}|-?\d{1,3}(?:\.\d{3})*,\d{2}/g;
-  blocks.forEach(function(block){
-    var joined=block.parts.join(" ").replace(/\s+/g," ").trim();
-    if(!joined)return;
-    var matches=joined.match(moneyRe)||[];
-    if(!matches.length)return;
-    // Extrato do Mercado Pago apresenta valor da movimentação e saldo após a operação.
-    var rawAmount=matches.length>1?matches[matches.length-2]:matches[0];
-    var normalized=rawAmount.replace(/R\$|\s/g,"").replace(/\./g,"").replace(",",".");
-    var signed=parseFloat(normalized);
-    if(!isFinite(signed)||signed===0)return;
-    var direction=classifyPdfStatementLine(joined);
-    if(direction==="g")signed=-Math.abs(signed);
-    else if(direction==="e")signed=Math.abs(signed);
-    var desc=joined.replace(moneyRe," ").replace(/\b\d{10,16}\b/g," ").replace(/\s+/g," ").trim();
-    desc=desc.replace(/^(?:data\s+descri[cç][aã]o\s+)?/i,"").trim();
-    // Movimentações entre conta e cofrinho são transferências internas, não receitas/despesas.
-    if(/cofrinho da virada|dinheiro reservado|dinheiro retirado/i.test(desc))return;
-    if(!desc||desc.length<2)desc="Movimentação bancária";
-    var date=parseStatementDate(block.date);
-    if(!date)return;
-    rows.push({date:date,desc:desc.slice(0,100),amount:Math.abs(signed),type:signed>0?"e":"g"});
-  });
-  return rows;
-}
-async function extractPdfStatementText(file){
-  if(!window.pdfjsLib)throw new Error("O leitor de PDF não carregou. Verifique sua conexão e atualize a página.");
-  pdfjsLib.GlobalWorkerOptions.workerSrc="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
-  var data=await file.arrayBuffer(),pdf=await pdfjsLib.getDocument({data:data}).promise,all=[];
-  for(var p=1;p<=pdf.numPages;p++){
-    var page=await pdf.getPage(p),content=await page.getTextContent(),groups={};
-    content.items.forEach(function(item){
-      if(!item.str||!item.str.trim())return;
-      var y=Math.round(item.transform[5]/3)*3;
-      (groups[y]||(groups[y]=[])).push({x:item.transform[4],text:item.str});
-    });
-    Object.keys(groups).sort(function(a,b){return Number(b)-Number(a)}).forEach(function(y){
-      all.push(groups[y].sort(function(a,b){return a.x-b.x}).map(function(x){return x.text}).join(" "));
-    });
-  }
-  var nativeText=all.join("\n");
-  if(nativeText.replace(/\s/g,"").length>=30)return nativeText;
-  if(!window.Tesseract)throw new Error("Este PDF parece digitalizado. O OCR não carregou; confira sua conexão e tente novamente.");
-  var worker=null,ocrPages=[];
-  try{
-    worker=await Tesseract.createWorker("por",1,{logger:function(info){
-      if(info.status==="recognizing text")$("importMsg").textContent="OCR lendo página "+(ocrPages.length+1)+" de "+Math.min(pdf.numPages,20)+"...";
-    }});
-    var limit=Math.min(pdf.numPages,20);
-    for(var n=1;n<=limit;n++){
-      $("importMsg").textContent="Reconhecendo texto da página "+n+" de "+limit+"...";
-      var pg=await pdf.getPage(n),viewport=pg.getViewport({scale:1.8});
-      var canvas=document.createElement("canvas"),ctx=canvas.getContext("2d");
-      canvas.width=Math.ceil(viewport.width);canvas.height=Math.ceil(viewport.height);
-      await pg.render({canvasContext:ctx,viewport:viewport}).promise;
-      var result=await worker.recognize(canvas);
-      if(result&&result.data&&result.data.text)ocrPages.push(result.data.text);
-      canvas.width=0;canvas.height=0;
-    }
-  }catch(err){
-    throw new Error("Não consegui aplicar OCR neste PDF: "+(err.message||"erro de leitura"));
-  }finally{
-    if(worker)await worker.terminate();
-  }
-  var ocrText=ocrPages.join("\n");
-  if(ocrText.replace(/\s/g,"").length<30)throw new Error("Não consegui reconhecer texto suficiente. Tente baixar o extrato em OFX ou CSV no aplicativo do banco.");
-  if(pdf.numPages>20)ocrText+="\n\n[OCR limitado às primeiras 20 páginas.]";
-  return ocrText;
-}
-async function readPdfStatement(file){
-  return pdfStatementTransactions(await extractPdfStatementText(file));
-}
-function commitStatementRows(parsed,msg){
-  if(!parsed.length){msg.textContent="Não encontrei movimentações com data, valor e tipo identificáveis. O formato do extrato pode ser diferente.";return}
-  if(!S.accounts||!S.accounts.length)S.accounts=[{id:"bk",name:"Conta principal",type:"conta",initial:0}];
-  var added=0,ignored=0;
-  parsed.forEach(function(item){
-    var duplicate=S.tx.some(function(old){return old.date===item.date&&old.desc===item.desc&&old.type===item.type&&Math.abs(Number(old.val)-item.amount)<0.005});
-    if(duplicate){ignored++;return}
-    S.tx.push(tx(item.date,item.desc,item.type==="e"?"Entrada":smartCategory(item.desc),S.accounts[0].id,item.type,item.amount));added++;
-  });
-  if(added){sel=parsed[parsed.length-1].date.slice(0,7);save();render()}
-  msg.textContent=added+" lançamento(s) importado(s). "+ignored+" duplicado(s) ignorado(s).";
-  $("statementFile").value="";
-}
-$("copyPdfText").onclick=async function(){
-  var file=$("statementFile").files&&$("statementFile").files[0],msg=$("importMsg");
-  if(!file||!(/\.pdf$/i.test(file.name))){msg.textContent="Selecione um PDF primeiro. O arquivo será lido somente neste navegador.";return}
-  msg.textContent="Extraindo texto do PDF neste computador...";
-  try{
-    var extracted=await extractPdfStatementText(file);
-    if(!navigator.clipboard||!navigator.clipboard.writeText)throw new Error("Não consegui copiar automaticamente. Abra o PDF no Google Docs e copie o texto para compartilhar aqui.");
-    await navigator.clipboard.writeText(extracted);
-    msg.textContent="Texto extraído e copiado! Agora volte nesta conversa e cole (Ctrl+V). Nenhum lançamento foi salvo na dashboard.";
-  }catch(err){msg.textContent=err.message||"Não foi possível extrair o texto do PDF."}
-};
-
 $("logout").onclick=function(){stopActivityWatchers();if(liveRef){liveRef.off();liveRef=null;}auth.signOut()};
 if(firebaseReady){
   auth.onAuthStateChanged(function(user){if(user)startSession(user);else{stopActivityWatchers();currentUser=null;myPerson=null;showLogin("")}});
@@ -1627,7 +1386,6 @@ if ("serviceWorker" in navigator && location.protocol === "https:") {
 }
 </script>
 
-<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
 <script src="statement-importer.js"></script>
 <script src="statement-import-ui.js"></script>
 <script src="guri-assistant.js"></script>
