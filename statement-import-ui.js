@@ -11,7 +11,7 @@
   "use strict";
   if (typeof GuriImporter === "undefined") { console.error("statement-importer.js não carregou."); return; }
   var G = GuriImporter;
-  var MAX_TEXT = 5 * 1024 * 1024, MAX_PDF = 25 * 1024 * 1024, MAX_XLSX = 10 * 1024 * 1024, MAX_ROWS = 2000;
+  var MAX_ROWS = 2000;
 
   var css = document.createElement("style");
   css.textContent =
@@ -59,7 +59,7 @@
     host.hidden = false; host.textContent = "";
     host.appendChild(h("h3", 0, "Prévia da importação" + (parsed.bank.name ? " · " + parsed.bank.name : "") + " · " + parsed.format));
     var sum = h("div", "gi-sum"); host.appendChild(sum);
-    parsed.warnings.forEach(function (w) { host.appendChild(h("div", "gi-warn", "• " + w)); });
+    if (parsed.summary && parsed.summary.income != null) {\n      host.appendChild(h("div", "gi-sum", "Entradas: " + money(Number(parsed.summary.income)) + " · Saídas: " + money(Math.abs(Number(parsed.summary.expense))) + " · Resultado: " + money(Number(parsed.summary.net))));\n    }\n    if (parsed.reconciliation) {\n      host.appendChild(h("div", "gi-sum", "Conferência: " + (parsed.reconciliation.status || "indisponível") + " · " + (parsed.reconciliation.covered || 0) + "/" + (parsed.reconciliation.total || 0) + " movimentações verificadas"));\n    }\n    parsed.warnings.forEach(function (w) { host.appendChild(h("div", "gi-warn", "• " + w)); });
     if (parsed.rejected.length) {
       var det = h("details"); det.appendChild(h("summary", 0, parsed.rejected.length + " linha(s) recusada(s) — ver motivos"));
       parsed.rejected.slice(0, 50).forEach(function (r) { det.appendChild(h("div", "gi-warn", "Linha " + r.line + ": " + r.reason + (r.text ? " (" + r.text + ")" : ""))); });
@@ -76,7 +76,7 @@
       var chosen = rows.filter(function (r) { return r.on; });
       var dups = rows.filter(function (r) { return r.duplicate; }).length;
       sum.textContent = parsed.stats.found + " encontrado(s) · " + rows.length + " válido(s) · " + dups + " possível(is) duplicado(s) · " + parsed.rejected.length + " recusado(s) · " + chosen.length + " selecionado(s) para importar";
-      btn.textContent = "Importar " + chosen.length + " selecionado(s)"; btn.disabled = !chosen.length;
+      btn.textContent = parsed.blocked ? "Importação bloqueada: saldo não confere" : "Importar " + chosen.length + " selecionado(s)"; btn.disabled = !chosen.length || !!parsed.blocked;
     }
     rows.slice(0, MAX_ROWS).forEach(function (r) {
       var row = h("div", "gi-row"); if (!r.on) row.classList.add("off");
@@ -136,66 +136,70 @@
   // ---------- Fluxo de leitura ----------
   function onImport() {
     var file = $("statementFile").files && $("statementFile").files[0], m = msgEl();
-    if (!file) { m.textContent = "Escolha um arquivo PDF, OFX, CSV ou Excel primeiro."; return; }
+    if (!file) { m.textContent = "Escolha um arquivo PDF, OFX, CSV ou Excel (.xlsx)."; return; }
     if (!canEdit()) { m.textContent = "Entre no seu próprio espaço para importar."; return; }
-    var isPdf = /\.pdf$/i.test(file.name);
-    var isExcel = /\.(xlsx|xls)$/i.test(file.name);
-    if (!/\.(pdf|ofx|csv|txt|xlsx|xls)$/i.test(file.name)) { m.textContent = "Formato não suportado. Use PDF, OFX, CSV ou Excel (.xlsx)."; return; }
-    if (file.size > (isPdf ? MAX_PDF : isExcel ? MAX_XLSX : MAX_TEXT)) { m.textContent = "Arquivo grande demais (limite " + (isPdf ? "25" : isExcel ? "10" : "5") + " MB)."; return; }
-    m.textContent = "Lendo extrato...";
-    var getText;
-    if (isPdf) getText = extractPdfStatementText(file);
-    else if (isExcel) getText = file.arrayBuffer().then(function (buffer) {
-      if (!window.XLSX) throw new Error("O leitor de Excel não carregou. Verifique sua conexão e tente novamente.");
-      var workbook = window.XLSX.read(buffer, { type: "array", cellDates: false });
-      var sheetName = workbook.SheetNames.find(function (name) {
-        var sheet = workbook.Sheets[name];
-        return sheet && window.XLSX.utils.sheet_to_json(sheet, { header: 1, blankrows: false }).length > 1;
-      });
-      if (!sheetName) throw new Error("A planilha não contém uma aba com dados.");
-      var csv = window.XLSX.utils.sheet_to_csv(workbook.Sheets[sheetName], { FS: ",", RS: "\n", blankrows: false, dateNF: "dd/mm/yyyy" });
-      if (!csv.trim()) throw new Error("A aba selecionada está vazia.");
-      return csv;
-    });
-    else getText = readText(file);
-    getText.then(function (text) {
-      var parserName = isExcel ? file.name + ".csv" : file.name;
-      var parsed = G.parseStatement(text, parserName, { year: new Date().getFullYear() });
-      G.markDuplicates(parsed.rows, S.tx || []);
-      // Mercado Pago: importar automaticamente somente quando a soma das 111 (ou N)
-      // movimentações bate exatamente com os totais oficiais do PDF, sem linhas recusadas,
-      // sem direção desconhecida e com uma única conta de destino configurada.
-      var verifiedMercadoPago = isPdf &&
-        parsed.bank.id === "mercado-pago" &&
-        parsed.format === "PDF" &&
-        parsed.warnings.some(function (w) { return /^Conferência Mercado Pago OK:/.test(w); }) &&
-        parsed.rows.length > 0 &&
-        parsed.rejected.length === 0 &&
-        parsed.rows.every(function (r) { return r.type === "e" || r.type === "g"; }) &&
-        Array.isArray(S.accounts) && S.accounts.length === 1;
-      if (verifiedMercadoPago) {
-        var freshRows = parsed.rows.filter(function (r) { return !r.duplicate; });
-        if (freshRows.length) {
-          m.textContent = "Totais do PDF conferidos. Importando automaticamente os lançamentos novos...";
-          commit(freshRows, S.accounts[0].id, parsed, file.name, parsed.rows.length);
+    if (/\.xls$/i.test(file.name) && !/\.xlsx$/i.test(file.name)) {
+      m.textContent = "Excel antigo (.xls) não é suportado. Abra e salve como .xlsx ou exporte em CSV."; return;
+    }
+    if (!/\.(pdf|ofx|csv|txt|xlsx)$/i.test(file.name)) {
+      m.textContent = "Formato não suportado. Use PDF, OFX, CSV ou Excel (.xlsx)."; return;
+    }
+    if (file.size > 20 * 1024 * 1024) { m.textContent = "Arquivo grande demais. O limite é 20 MB."; return; }
+    m.textContent = "Enviando ao Finparser e conferindo as movimentações...";
+    var form = new FormData();
+    form.append("file", file, file.name);
+    fetch("https://us-guri-statement-reader.onrender.com/v1/parse", { method: "POST", body: form })
+      .then(function (response) {
+        return response.json().catch(function () { return {}; }).then(function (data) {
+          if (!response.ok || !data.ok) throw new Error(data.error || data.detail || ("Falha na leitura (" + response.status + ")."));
+          return data;
+        });
+      })
+      .then(function (data) {
+        var rec = data.reconciliation || {};
+        var rows = (data.transactions || []).map(function (t) {
+          var desc = String(t.description || "Movimentação bancária").trim();
+          var kind = t.kind === "income" ? "e" : t.kind === "expense" ? "g" : "?";
+          var amount = Math.round(Math.abs(Number(t.amount)) * 100) / 100;
+          var internal = /cofrinho|dinheiro (?:resgatado|guardado|reservado|retirado)|aplicacao rdb|resgate rdb|transferencia interna/i.test(desc);
+          return {
+            date: t.date, desc: desc.slice(0, 120), amount: amount, type: kind,
+            cat: kind === "e" ? "Entrada" : G.smartCategory(desc),
+            internal: internal, review: kind === "?", note: kind === "?" ? "O Finparser não conseguiu definir entrada ou saída; revise." : ""
+          };
+        });
+        var parsed = {
+          bank: { name: data.bank || "Banco não identificado" },
+          format: String(data.format || "arquivo").toUpperCase(),
+          rows: rows, rejected: [], warnings: (data.warnings || []).map(function (w) {
+            return typeof w === "string" ? w : w.message;
+          }).filter(Boolean),
+          stats: { found: rows.length, valid: rows.length, rejected: 0 },
+          reconciliation: rec, summary: data.summary || {}
+        };
+        var unknown = rows.filter(function (r) { return r.type === "?"; }).length;
+        if (unknown) parsed.warnings.push(unknown + " lançamento(s) ficaram sem classificação automática. Revise antes de importar.");
+        if (rec.status === "mismatch") {
+          parsed.blocked = true;
+          parsed.warnings.unshift("IMPORTAÇÃO BLOQUEADA: os valores extraídos não fecham com os saldos do extrato. Nenhum lançamento será salvo.");
+        } else if (rec.status === "verified" && Number(rec.covered) === Number(rec.total) && Number(rec.total) > 0) {
+          parsed.warnings.unshift("Conferência de saldo aprovada: " + rec.covered + " de " + rec.total + " movimentações verificadas.");
+        } else if (rec.status === "verified") {
+          parsed.warnings.unshift("Conferência parcial: " + (rec.covered || 0) + " de " + (rec.total || rows.length) + " movimentações cobertas pelos saldos. Confira as datas e os totais.");
         } else {
-          m.textContent = "Extrato conferido: todos os lançamentos já constam na dashboard. Nenhum duplicado foi importado.";
-          host.hidden = true;
-          $("statementFile").value = "";
+          parsed.warnings.unshift("O extrato não trouxe saldos suficientes para comprovar automaticamente todas as movimentações. Confira os totais antes de salvar.");
         }
-        return;
-      }
-      if (!parsed.rows.length) {
-        host.hidden = false; host.textContent = ""; host.appendChild(h("h3", 0, "Nenhum lançamento encontrado"));
-        parsed.warnings.forEach(function (w) { host.appendChild(h("div", "gi-warn", "• " + w)); });
-        parsed.rejected.slice(0, 20).forEach(function (r) { host.appendChild(h("div", "gi-warn", "Linha " + r.line + ": " + r.reason)); });
-        (parsed.diagnostic || []).forEach(function (l) { host.appendChild(h("div", "gi-warn", "Início do arquivo: " + l)); });
-        m.textContent = "0 lançamentos importados — veja o motivo acima.";
-        return;
-      }
-      m.textContent = "Confira a prévia abaixo. Nada foi salvo ainda.";
-      showPreview(parsed, file.name);
-    }).catch(function (e) { m.textContent = (e && e.message) || "Não foi possível ler esse arquivo."; });
+        G.markDuplicates(rows, S.tx || []);
+        if (!rows.length) {
+          m.textContent = "O Finparser não encontrou lançamentos para importar. " + (parsed.warnings[0] || "Tente exportar em OFX ou CSV.");
+          return;
+        }
+        m.textContent = "Leitura concluída. Confira a prévia e a conferência de saldo abaixo.";
+        showPreview(parsed, file.name);
+      })
+      .catch(function (e) {
+        m.textContent = (e && e.message) || "Não foi possível ler esse arquivo. Tente exportar em OFX ou CSV.";
+      });
   }
   // Exposição controlada para o botão de fallback da página.
   window.GuriImportRun = onImport;
