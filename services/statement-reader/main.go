@@ -7,6 +7,7 @@ import (
 	"log"
 	"net/http"
 	"os"
+	"strconv"
 	"strings"
 	"time"
 
@@ -125,6 +126,7 @@ func parseStatement(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	r.Body = http.MaxBytesReader(w, r.Body, maxUpload+(1<<20))
 	reader, err := r.MultipartReader()
 	if err != nil {
 		writeJSON(w, http.StatusBadRequest, map[string]any{"ok": false, "error": "Não consegui abrir o envio do arquivo."})
@@ -215,7 +217,7 @@ func parseStatement(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, out)
 }
 
-func decimalCount(n int) string { return strings.TrimSpace(strings.ReplaceAll(strings.TrimSuffix(strings.TrimSuffix(time.Duration(n).String(), "ns"), "s"), "", "")) }
+func decimalCount(n int) string { return strconv.Itoa(n) }
 
 func main() {
 	mux := http.NewServeMux()
