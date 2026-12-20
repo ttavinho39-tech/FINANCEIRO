@@ -40,3 +40,11 @@ jobs:
             sleep 10
           done
           echo "Render Finparser deployment was not verified in this run."
+      - name: Smoke test deployed statement parser
+        continue-on-error: true
+        run: |
+          printf '%s\n' 'Data;Histórico;Valor;Saldo' '01/03/2026;SALDO ANTERIOR;;1.000,00' '02/03/2026;PIX RECEBIDO;250,00;1.250,00' '03/03/2026;COMPRA;-45,90;1.204,10' > /tmp/finparser-smoke.csv
+          response=$(curl -fsS --max-time 45 -F "file=@/tmp/finparser-smoke.csv;filename=smoke.csv" https://us-guri-statement-reader.onrender.com/v1/parse)
+          echo "$response"
+          echo "$response" | grep -q '"status":"verified"'
+          echo "$response" | grep -q '"income":"250.00"'
