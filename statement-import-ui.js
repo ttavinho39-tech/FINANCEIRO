@@ -274,7 +274,7 @@
     var last = imps.length ? imps[imps.length - 1].at.replace("T", " ") : "nunca";
     var total = imps.reduce(function (a, x) { return a + (Number(x.count) || 0); }, 0);
     var items = [
-      ["Importação manual de extratos (PDF, CSV, OFX)", "ATIVO", "Última importação: " + last + " · " + total + " lançamento(s) nas últimas " + imps.length + " importação(ões) registradas", "Gratuito, roda no navegador.", null],
+      ["Importação manual de extratos (PDF, OFX, CSV, XLSX)", "ATIVO", "Leitura pelo Finparser no serviço · última importação: " + last + " · " + total + " lançamento(s)", "Processamento em memória; o arquivo não é salvo.", null],
       ["Open Finance (sincronização automática)", "NÃO CONFIGURADO", "Última sincronização: nunca · 0 registros · sem erros", "Exige backend e provedor; planos comerciais pagos. Veja docs/INTEGRACOES.md.", null],
       ["WhatsApp (registrar gastos por mensagem)", "NÃO CONFIGURADO", "Última sincronização: nunca · 0 registros · sem erros", "Exige API oficial da Meta, número comercial e backend para o webhook. Veja docs/INTEGRACOES.md.", null]
     ];
