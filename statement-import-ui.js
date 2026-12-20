@@ -59,7 +59,13 @@
     host.hidden = false; host.textContent = "";
     host.appendChild(h("h3", 0, "Prévia da importação" + (parsed.bank.name ? " · " + parsed.bank.name : "") + " · " + parsed.format));
     var sum = h("div", "gi-sum"); host.appendChild(sum);
-    if (parsed.summary && parsed.summary.income != null) {\n      host.appendChild(h("div", "gi-sum", "Entradas: " + money(Number(parsed.summary.income)) + " · Saídas: " + money(Math.abs(Number(parsed.summary.expense))) + " · Resultado: " + money(Number(parsed.summary.net))));\n    }\n    if (parsed.reconciliation) {\n      host.appendChild(h("div", "gi-sum", "Conferência: " + (parsed.reconciliation.status || "indisponível") + " · " + (parsed.reconciliation.covered || 0) + "/" + (parsed.reconciliation.total || 0) + " movimentações verificadas"));\n    }\n    parsed.warnings.forEach(function (w) { host.appendChild(h("div", "gi-warn", "• " + w)); });
+    if (parsed.summary && parsed.summary.income != null) {
+      host.appendChild(h("div", "gi-sum", "Entradas: " + money(Number(parsed.summary.income)) + " · Saídas: " + money(Math.abs(Number(parsed.summary.expense))) + " · Resultado: " + money(Number(parsed.summary.net))));
+    }
+    if (parsed.reconciliation) {
+      host.appendChild(h("div", "gi-sum", "Conferência: " + (parsed.reconciliation.status || "indisponível") + " · " + (parsed.reconciliation.covered || 0) + "/" + (parsed.reconciliation.total || 0) + " movimentações verificadas"));
+    }
+    parsed.warnings.forEach(function (w) { host.appendChild(h("div", "gi-warn", "• " + w)); });
     if (parsed.rejected.length) {
       var det = h("details"); det.appendChild(h("summary", 0, parsed.rejected.length + " linha(s) recusada(s) — ver motivos"));
       parsed.rejected.slice(0, 50).forEach(function (r) { det.appendChild(h("div", "gi-warn", "Linha " + r.line + ": " + r.reason + (r.text ? " (" + r.text + ")" : ""))); });
@@ -111,6 +117,7 @@
   }
   function commit(chosen, accId, parsed, fileName, total) {
     var m = msgEl();
+    if (parsed.blocked) { m.textContent = "Importação bloqueada porque os saldos do extrato não conferem. Nada foi salvo."; return; }
     if (!canEdit()) { m.textContent = "Entre no seu próprio espaço para importar."; return; }
     if (!chosen.length) { m.textContent = "Nenhum lançamento selecionado."; return; }
     var bad = chosen.filter(function (r) { return r.type === "?"; });
