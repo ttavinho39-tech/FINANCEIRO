@@ -16,6 +16,10 @@ jobs:
       - uses: actions/setup-go@v5
         with:
           go-version: "1.24.x"
+          cache-dependency-path: services/statement-reader/go.mod
+      - name: Resolve Go dependencies
+        working-directory: services/statement-reader
+        run: go mod tidy
       - name: Test parser integration
         working-directory: services/statement-reader
         run: go test ./...
