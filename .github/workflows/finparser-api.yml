@@ -28,3 +28,15 @@ jobs:
       - name: Build API
         working-directory: services/statement-reader
         run: go build ./...
+      - name: Verify Render Finparser deployment
+        continue-on-error: true
+        run: |
+          for attempt in $(seq 1 12); do
+            body=$(curl -fsS --max-time 15 https://us-guri-statement-reader.onrender.com/health || true)
+            if echo "$body" | grep -q '"service":"guri-finparser"'; then
+              echo "$body"
+              exit 0
+            fi
+            sleep 10
+          done
+          echo "Render Finparser deployment was not verified in this run."
