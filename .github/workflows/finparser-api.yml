@@ -28,6 +28,8 @@ jobs:
       - name: Build API
         working-directory: services/statement-reader
         run: go build ./...
+      - name: Build Render Docker image
+        run: docker build -t guri-finparser:test services/statement-reader
       - name: Verify Render Finparser deployment
         continue-on-error: true
         run: |
