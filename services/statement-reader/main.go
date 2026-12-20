@@ -69,10 +69,6 @@ func dateString(t time.Time) string {
 	return t.Format("2006-01-02")
 }
 
-func decimalString(v interface{ StringFixed(int32) string }) string {
-	return v.StringFixed(2)
-}
-
 func writeJSON(w http.ResponseWriter, status int, value any) {
 	w.Header().Set("Content-Type", "application/json; charset=utf-8")
 	w.Header().Set("Cache-Control", "no-store")
