@@ -626,6 +626,9 @@ main{max-width:980px;padding:22px 18px 42px}
 .top h1{text-shadow:0 0 20px color-mix(in srgb,var(--accent) 28%,transparent)}
 @media(max-width:680px){main{padding:14px 12px 28px!important}#mine>.hero{padding:18px!important}.stats{gap:8px}#tb{grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}#tb button{padding:8px;min-height:52px}}
 
+
+/* Garante que painéis ocultos continuem ocultos mesmo quando há display:grid/flex definido. */
+*[hidden]{display:none!important}
 </style>
 </head>
 <body>
