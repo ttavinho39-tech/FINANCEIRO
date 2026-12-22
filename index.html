@@ -629,6 +629,7 @@ main{max-width:980px;padding:22px 18px 42px}
 
 /* Garante que painéis ocultos continuem ocultos mesmo quando há display:grid/flex definido. */
 *[hidden]{display:none!important}
+.monthly-expense-only{grid-template-columns:minmax(0,1fr)!important;max-width:420px}.monthly-expense-only .stat{width:100%}.general-highlights{grid-template-columns:minmax(0,1fr)!important;max-width:520px}
 </style>
 </head>
 <body>
@@ -664,11 +665,10 @@ main{max-width:980px;padding:22px 18px 42px}
 <div id="mine">
 <section class="hero" aria-live="polite">
   <div class="lbl" id="hl"></div><div class="big" id="hv"></div>
-  <div class="stats">
-    <div class="stat" style="border-color:var(--g1)"><b id="se"></b><span>Entrou</span></div>
-    <div class="stat" style="border-color:var(--red)"><b id="sg"></b><span>Saiu</span></div>
-    <div class="stat" style="border-color:var(--g2)"><b id="sc"></b><span>Saldo do mês</span></div>
+  <div class="stats monthly-expense-only">
+    <div class="stat" style="border-color:var(--red)"><b id="sg"></b><span>Gasto mensal</span></div>
   </div>
+  <span id="se" hidden></span><span id="sc" hidden></span>
 </section>
 
 <section class="card goal-card" id="goalCard">
@@ -753,8 +753,9 @@ main{max-width:980px;padding:22px 18px 42px}
 </div>
 <section class="card general-card" id="generalPanel" hidden>
 <h2>Visão geral do grupo</h2><p class="form-help">Comparativo dos quatro integrantes no mês selecionado.</p>
-<div class="general-stats"><div><small>Entradas do grupo</small><b id="generalIncome">R$ 0,00</b></div><div><small>Despesas do grupo</small><b id="generalSpent">R$ 0,00</b></div><div><small>Saldo do grupo</small><b id="generalBalance">R$ 0,00</b></div></div>
-<div class="general-highlights"><div><small>Maior gasto</small><b id="generalTopSpent">—</b></div><div><small>Maior saldo positivo</small><b id="generalBestSaver">—</b></div></div>
+<div class="general-stats monthly-expense-only"><div><small>Gasto mensal do grupo</small><b id="generalSpent">R$ 0,00</b></div></div>
+<div class="general-highlights"><div><small>Quem mais gastou</small><b id="generalTopSpent">—</b></div></div>
+<div hidden><b id="generalIncome">R$ 0,00</b><b id="generalBalance">R$ 0,00</b><b id="generalBestSaver">—</b></div>
 <div class="general-chart-wrap"><div><h2>Participação nos gastos por pessoa</h2><div class="general-pie" id="generalPie" role="img" aria-label="Gráfico de pizza dos gastos por integrante"></div><div id="generalLegend"></div></div><div><h2>Gastos por categoria (grupo)</h2><div class="general-pie" id="generalCategoryPie" role="img" aria-label="Gráfico de pizza dos gastos por categoria"></div><div id="generalCategoryLegend"></div></div></div>
 <h2>Ranking: quem gastou mais</h2><div id="generalRanking"></div><p class="msg" id="generalStatus" role="status"></p>
 </section>
@@ -1103,14 +1104,14 @@ function renderGeneral(results){
     return {name:item.name,income:income,spent:spent,balance:income-spent,color:palette[item.name]||"#AEB8C2",txs:txs};
   });
   var totalSpent=rows.reduce(function(a,x){return a+x.spent;},0);
-  var totalIncome=rows.reduce(function(a,x){return a+x.income;},0);
-  $("generalIncome").textContent=brl.format(totalIncome);
+  
+  
   $("generalSpent").textContent=brl.format(totalSpent);
-  $("generalBalance").textContent=brl.format(totalIncome-totalSpent);
+  
   var ranked=rows.slice().sort(function(a,b){return b.spent-a.spent;});
   var best=rows.slice().sort(function(a,b){return b.balance-a.balance;})[0];
   $("generalTopSpent").textContent=ranked[0]&&ranked[0].spent>0?ranked[0].name+" · "+brl.format(ranked[0].spent):"Ainda sem gastos";
-  $("generalBestSaver").textContent=best&&best.balance>0?best.name+" · "+brl.format(best.balance):"Nenhum saldo positivo";
+  
   function drawPie(chartId,legendId,entries,total,labelKey,valueKey,colorFn){
     var chart=$(chartId),legend=$(legendId);chart.textContent="";legend.textContent="";
     var segments=[],cursor=0;
@@ -1134,7 +1135,7 @@ function renderGeneral(results){
   ranked.forEach(function(x,i){
     var line=el("div","general-rank"),name=el("div","general-rank-name");
     name.appendChild(el("b",0,(i+1)+". "+x.name));
-    name.appendChild(el("small",0,"Saldo: "+brl.format(x.balance)));
+    name.appendChild(el("small",0,"Participação nos gastos do grupo"));
     var amount=el("strong",0,brl.format(x.spent));amount.style.color=x.color;
     line.appendChild(name);line.appendChild(amount);ranking.appendChild(line);
   });
