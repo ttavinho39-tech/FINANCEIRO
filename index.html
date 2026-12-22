@@ -1135,7 +1135,7 @@ function renderGeneral(results){
   ranked.forEach(function(x,i){
     var line=el("div","general-rank"),name=el("div","general-rank-name");
     name.appendChild(el("b",0,(i+1)+". "+x.name));
-    name.appendChild(el("small",0,"Participação nos gastos do grupo"));
+    name.appendChild(el("small",0,"Gasto no mês selecionado"));
     var amount=el("strong",0,brl.format(x.spent));amount.style.color=x.color;
     line.appendChild(name);line.appendChild(amount);ranking.appendChild(line);
   });
