@@ -1073,9 +1073,19 @@ function renderTabs(){
 }
 function render(){
   applyTheme();renderTabs();$("ml").textContent=mLabel(sel);
-  var panel=$("generalPanel");
-  if(currentView==="general"){$("mine").hidden=true;$("oth").hidden=true;panel.hidden=false;loadGeneral();return;}
-  panel.hidden=true;$("mine").hidden=false;$("oth").hidden=true;renderMine();
+  var panel=$("generalPanel"),mine=$("mine"),oth=$("oth"),extras=$("extrasToggle");
+  if(currentView==="general"){
+    mine.hidden=true;mine.style.setProperty("display","none","important");
+    oth.hidden=true;oth.style.setProperty("display","none","important");
+    panel.hidden=false;panel.style.removeProperty("display");
+    if(extras)extras.hidden=true;
+    loadGeneral();return;
+  }
+  panel.hidden=true;panel.style.setProperty("display","none","important");
+  mine.hidden=false;mine.style.removeProperty("display");
+  oth.hidden=true;oth.style.setProperty("display","none","important");
+  if(extras)extras.hidden=false;
+  renderMine();
   var ro=activePerson!==myPerson;
   document.querySelectorAll("#mine input,#mine select,#mine textarea,#mine button").forEach(function(x){x.disabled=ro;});
   status(ro?"Somente visualização · espaço de "+activePerson:"Seu espaço · edição liberada");
