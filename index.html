@@ -630,6 +630,7 @@ main{max-width:980px;padding:22px 18px 42px}
 /* Garante que painéis ocultos continuem ocultos mesmo quando há display:grid/flex definido. */
 *[hidden]{display:none!important}
 .monthly-expense-only{grid-template-columns:minmax(0,1fr)!important;max-width:420px}.monthly-expense-only .stat{width:100%}.general-highlights{grid-template-columns:minmax(0,1fr)!important;max-width:520px}
+.general-category-view{display:grid;grid-template-columns:minmax(180px,.8fr) minmax(0,1.2fr);gap:28px;align-items:center;max-width:850px;margin:22px auto}.general-category-view .general-pie{width:min(280px,68vw);margin:0 auto}@media(max-width:560px){.general-category-view{grid-template-columns:1fr;gap:16px}.general-category-view .general-pie{width:210px}}
 </style>
 </head>
 <body>
@@ -752,12 +753,13 @@ main{max-width:980px;padding:22px 18px 42px}
   <p class="sub">O grupo vê só os seus gastos. Entradas, contas e saldos ficam privados.</p></section>
 </div>
 <section class="card general-card" id="generalPanel" hidden>
-<h2>Visão geral do grupo</h2><p class="form-help">Comparativo dos quatro integrantes no mês selecionado.</p>
-<div class="general-stats monthly-expense-only"><div><small>Gasto mensal do grupo</small><b id="generalSpent">R$ 0,00</b></div></div>
-<div class="general-highlights"><div><small>Quem mais gastou</small><b id="generalTopSpent">—</b></div></div>
-<div hidden><b id="generalIncome">R$ 0,00</b><b id="generalBalance">R$ 0,00</b><b id="generalBestSaver">—</b></div>
-<div class="general-chart-wrap"><div><h2>Participação nos gastos por pessoa</h2><div class="general-pie" id="generalPie" role="img" aria-label="Gráfico de pizza dos gastos por integrante"></div><div id="generalLegend"></div></div><div><h2>Gastos por categoria (grupo)</h2><div class="general-pie" id="generalCategoryPie" role="img" aria-label="Gráfico de pizza dos gastos por categoria"></div><div id="generalCategoryLegend"></div></div></div>
-<h2>Ranking: quem gastou mais</h2><div id="generalRanking"></div><p class="msg" id="generalStatus" role="status"></p>
+<h2>Gastos do grupo por categoria</h2>
+<p class="form-help">Veja como os quatro integrantes distribuíram os gastos no mês selecionado.</p>
+<div class="general-category-view">
+  <div class="general-pie" id="generalCategoryPie" role="img" aria-label="Gráfico de pizza dos gastos do grupo por categoria"></div>
+  <div id="generalCategoryLegend"></div>
+</div>
+<p class="msg" id="generalStatus" role="status"></p>
 </section>
 <div id="oth" hidden></div>
 <footer>Seus lançamentos ficam salvos na sua conta. Cada pessoa edita só os próprios dados.</footer>
@@ -1093,53 +1095,33 @@ function loadGeneral(){
   });
 }
 function renderGeneral(results){
-  var palette={"Vieira":"#D32F2F","Cauã":"#2878C8","Dilo":"#E0B323","Vareio":"#8B5CF6"};
-  var categoryColors=["#38BDF8","#F59E0B","#A78BFA","#34D399","#FB7185","#F97316","#94A3B8","#22D3EE","#C084FC"];
-  var rows=results.map(function(item){
+  var categoryColors=["#38BDF8","#F59E0B","#A78BFA","#34D399","#FB7185","#F97316","#94A3B8","#22D3EE","#C084FC","#E879F9","#A3E635"];
+  var cats={};
+  results.forEach(function(item){
     var raw=item.data.tx||[];
     var txs=Array.isArray(raw)?raw:(typeof raw==="object"?Object.keys(raw).map(function(k){return raw[k];}):[]);
-    txs=txs.filter(function(x){return x&&x.date&&String(x.date).slice(0,7)===sel;});
-    var income=txs.filter(function(x){return x.type==="e";}).reduce(function(a,x){return a+(Number(x.val)||0);},0);
-    var spent=txs.filter(function(x){return x.type==="g";}).reduce(function(a,x){return a+(Number(x.val)||0);},0);
-    return {name:item.name,income:income,spent:spent,balance:income-spent,color:palette[item.name]||"#AEB8C2",txs:txs};
-  });
-  var totalSpent=rows.reduce(function(a,x){return a+x.spent;},0);
-  
-  
-  $("generalSpent").textContent=brl.format(totalSpent);
-  
-  var ranked=rows.slice().sort(function(a,b){return b.spent-a.spent;});
-  var best=rows.slice().sort(function(a,b){return b.balance-a.balance;})[0];
-  $("generalTopSpent").textContent=ranked[0]&&ranked[0].spent>0?ranked[0].name+" · "+brl.format(ranked[0].spent):"Ainda sem gastos";
-  
-  function drawPie(chartId,legendId,entries,total,labelKey,valueKey,colorFn){
-    var chart=$(chartId),legend=$(legendId);chart.textContent="";legend.textContent="";
-    var segments=[],cursor=0;
-    entries.forEach(function(x,i){
-      var value=Number(x[valueKey])||0,pct=total?value/total*100:0,color=colorFn(x,i);
-      if(pct>0){segments.push(color+" "+cursor.toFixed(2)+"% "+(cursor+pct).toFixed(2)+"%");cursor+=pct;}
-      var line=el("div","general-legend-row"),dot=el("i","dot");dot.style.background=color;
-      line.appendChild(dot);line.appendChild(el("span","general-person",x[labelKey]));
-      line.appendChild(el("strong","general-amount",brl.format(value)));
-      line.appendChild(el("small","general-percent",total?(pct.toFixed(1).replace(".",",")+"%"):"0%"));
-      legend.appendChild(line);
+    txs.forEach(function(t){
+      if(!t||t.type!=="g"||!t.date||String(t.date).slice(0,7)!==sel)return;
+      var category=String(t.cat||"Sem categoria").trim()||"Sem categoria";
+      cats[category]=(cats[category]||0)+(Number(t.val)||0);
     });
-    chart.style.background=total?"conic-gradient("+segments.join(",")+")":"#303943";
-  }
-  drawPie("generalPie","generalLegend",rows,totalSpent,"name","spent",function(x){return x.color;});
-  var cats={};
-  rows.forEach(function(person){person.txs.forEach(function(t){if(t.type==="g"){var c=t.cat||"Sem categoria";cats[c]=(cats[c]||0)+(Number(t.val)||0);}});});
-  var categoryRows=Object.keys(cats).map(function(name){return {name:name,spent:cats[name]};}).sort(function(a,b){return b.spent-a.spent;});
-  drawPie("generalCategoryPie","generalCategoryLegend",categoryRows,totalSpent,"name","spent",function(x,i){return categoryColors[i%categoryColors.length];});
-  var ranking=$("generalRanking");ranking.textContent="";
-  ranked.forEach(function(x,i){
-    var line=el("div","general-rank"),name=el("div","general-rank-name");
-    name.appendChild(el("b",0,(i+1)+". "+x.name));
-    name.appendChild(el("small",0,"Gasto no mês selecionado"));
-    var amount=el("strong",0,brl.format(x.spent));amount.style.color=x.color;
-    line.appendChild(name);line.appendChild(amount);ranking.appendChild(line);
   });
-  $("generalStatus").textContent="Comparativo de todos os integrantes · "+mLabel(sel)+" · categorias somadas do grupo.";
+  var categoryRows=Object.keys(cats).map(function(name){return {name:name,spent:cats[name]};}).filter(function(x){return x.spent>0;}).sort(function(a,b){return b.spent-a.spent;});
+  var total=categoryRows.reduce(function(sum,x){return sum+x.spent;},0);
+  var chart=$("generalCategoryPie"),legend=$("generalCategoryLegend");
+  chart.textContent="";legend.textContent="";
+  var segments=[],cursor=0;
+  categoryRows.forEach(function(item,i){
+    var pct=total?item.spent/total*100:0,color=categoryColors[i%categoryColors.length];
+    if(pct>0){segments.push(color+" "+cursor.toFixed(2)+"% "+(cursor+pct).toFixed(2)+"%");cursor+=pct;}
+    var line=el("div","general-legend-row"),dot=el("i","dot");dot.style.background=color;
+    line.appendChild(dot);line.appendChild(el("span","general-person",item.name));
+    line.appendChild(el("strong","general-amount",brl.format(item.spent)));
+    line.appendChild(el("small","general-percent",pct.toFixed(1).replace(".",",")+"%"));
+    legend.appendChild(line);
+  });
+  chart.style.background=total?"conic-gradient("+segments.join(",")+")":"#303943";
+  $("generalStatus").textContent=categoryRows.length?("Total de gastos por categoria · "+mLabel(sel)+"."):"Nenhum gasto registrado neste mês.";
 }
 
 /* Notificações locais: observam novos lançamentos dos outros espaços enquanto a sessão está aberta. */
