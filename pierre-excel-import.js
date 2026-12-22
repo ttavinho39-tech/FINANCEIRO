@@ -1,4 +1,4 @@
-/* Importador validado do resumo mensal do Pierre. */
+/* Importador do resumo Pierre: substituição atômica dos lançamentos de novembro. */
 (function(){
  "use strict";
  document.addEventListener("click",function(ev){
@@ -11,11 +11,12 @@
   function say(s){if(msg)msg.textContent=s;}
   if(!window.currentUser||window.activePerson!==window.myPerson){say("Entre no seu próprio espaço para importar.");return;}
   if(!window.XLSX){say("Leitor Excel não carregou. Atualize a página.");return;}
-  say("Validando valores do Excel...");
+  say("Lendo e conferindo o resumo do Pierre...");
   var reader=new FileReader();
   reader.onload=function(e){
    try{
-    var wb=XLSX.read(e.target.result,{type:"array",cellDates:false}),sheet=wb.Sheets["Novembro"]||wb.Sheets[wb.SheetNames[0]];
+    var wb=XLSX.read(e.target.result,{type:"array",cellDates:false});
+    var sheet=wb.Sheets["Novembro"]||wb.Sheets[wb.SheetNames[0]];
     if(!sheet)throw new Error("A planilha não tem uma aba legível.");
     var rows=XLSX.utils.sheet_to_json(sheet,{header:1,raw:true,defval:null});
     var header=rows.findIndex(function(r){return String(r[0]||"").trim().toLowerCase()==="categoria"&&String(r[1]||"").trim().toLowerCase()==="total";});
@@ -29,30 +30,49 @@
      if(!isFinite(val)||val<=0)continue;
      items.push({cat:cat,amount:Math.round(val*100)/100});
     }
-    if(!items.length)throw new Error("Nenhum valor positivo encontrado na tabela.");
+    if(!items.length)throw new Error("Nenhum valor positivo encontrado.");
     var total=Math.round(items.reduce(function(a,x){return a+x.amount;},0)*100)/100;
-    if(total>100000)throw new Error("Total lido fora do esperado (R$ "+total.toFixed(2)+"). Importação cancelada para não gravar valores errados.");
-    var date="2026-11-30",account=(window.S.accounts||[])[0];
+    if(total>100000)throw new Error("Total fora do esperado. Importação cancelada.");
+    var account=(window.S.accounts||[])[0];
     if(!account)throw new Error("Não há conta cadastrada.");
-    var monthBefore=(window.S.tx||[]).filter(function(x){return x&&x.date&&x.date.slice(0,7)==="2026-11";});
-    var incomeBefore=monthBefore.filter(function(x){return x.type==="e";}).reduce(function(a,x){return a+(Number(x.val)||0);},0);
-    var spentBefore=monthBefore.filter(function(x){return x.type==="g"&&!String(x.imp||"").startsWith("pierre-");}).reduce(function(a,x){return a+(Number(x.val)||0);},0);
-    var oldPierre=(window.S.tx||[]).filter(function(x){return x&&x.date&&x.date.slice(0,7)==="2026-11"&&String(x.imp||"").startsWith("pierre-");});
+    var oldMonth=(window.S.tx||[]).filter(function(x){return x&&x.date&&String(x.date).slice(0,7)==="2026-11";});
+    var oldIncome=oldMonth.filter(function(x){return x.type==="e";}).reduce(function(a,x){return a+(Number(x.val)||0);},0);
     var details=items.map(function(x){return x.cat+": R$ "+x.amount.toFixed(2).replace(".",",");}).join("\n");
-    var expected= Math.round((spentBefore+total)*100)/100;
-    if(!confirm("Resumo do Pierre lido:\n"+details+"\n\nTotal do Excel: R$ "+total.toFixed(2).replace(".",",")+"\n\nAntes da importação (novembro):\nEntradas: R$ "+incomeBefore.toFixed(2).replace(".",",")+"\nSaídas sem importação Pierre: R$ "+spentBefore.toFixed(2).replace(".",",")+"\n\nApós importar, a dashboard deverá mostrar entradas R$ "+incomeBefore.toFixed(2).replace(".",",")+" e saídas R$ "+expected.toFixed(2).replace(".",",")+".\n\n"+oldPierre.length+" lançamentos de importações Pierre anteriores serão substituídos. Continuar?"))return;
-    window.S.tx=(window.S.tx||[]).filter(function(x){return !(x&&x.date&&x.date.slice(0,7)==="2026-11"&&String(x.imp||"").startsWith("pierre-"));});
+    if(!confirm("Resumo lido corretamente:\n"+details+"\n\nTotal das categorias: R$ "+total.toFixed(2).replace(".",",")+"\n\nA importação substituirá TODOS os lançamentos de novembro de 2026 neste espaço. Os demais meses e os outros integrantes não serão alterados.\n\nContinuar?"))return;
     var batch="pierre-2026-11";
-    items.forEach(function(x){var t=window.tx(date,"Pierre · "+x.cat,x.cat,account.id,"g",x.amount);t.imp=batch;window.S.tx.push(t);});
-    if(!Array.isArray(window.S.imports))window.S.imports=[];
-    window.S.imports=window.S.imports.filter(function(x){return !(x&&String(x.id||"").startsWith("pierre-2026-11"));});
-    window.S.imports.push({id:batch,at:new Date().toISOString().slice(0,16),file:file.name,bank:"Pierre Excel · resumo categorizado",count:items.length,total:total});
-    window.sel="2026-11";window.save();window.render();
-    var after=(window.S.tx||[]).filter(function(x){return x&&x.date&&x.date.slice(0,7)==="2026-11";});
-    var incomeAfter=after.filter(function(x){return x.type==="e";}).reduce(function(a,x){return a+(Number(x.val)||0);},0);
-    var spentAfter=after.filter(function(x){return x.type==="g";}).reduce(function(a,x){return a+(Number(x.val)||0);},0);
-    say("Importação validada: "+items.length+" categorias · Excel R$ "+total.toFixed(2).replace(".",",")+" · Dashboard: entradas R$ "+incomeAfter.toFixed(2).replace(".",",")+" / saídas R$ "+spentAfter.toFixed(2).replace(".",",")+".");
-    input.value="";
+    var additions=items.map(function(x){var t=window.tx("2026-11-30","Pierre · "+x.cat,x.cat,account.id,"g",x.amount);t.imp=batch;return t;});
+    var ref=window.db.ref("spaces/"+window.myPerson);
+    say("Gravando novembro no Firebase e conferindo os totais...");
+    ref.transaction(function(data){
+      if(!data)return;
+      var txs=Array.isArray(data.tx)?data.tx:[];
+      data.tx=txs.filter(function(x){return !(x&&x.date&&String(x.date).slice(0,7)==="2026-11");}).concat(additions);
+      if(!Array.isArray(data.imports))data.imports=[];
+      data.imports=data.imports.filter(function(x){return !(x&&String(x.id||"")==="pierre-2026-11");});
+      data.imports.push({id:batch,at:new Date().toISOString().slice(0,16),file:file.name,bank:"Pierre Excel · resumo categorizado",count:additions.length,total:total});
+      data.imports=data.imports.slice(-30);
+      return data;
+    },function(error,committed,snapshot){
+      if(error||!committed){
+       say("Não foi possível confirmar a gravação no Firebase: "+(error&&error.message||"operação não confirmada")+". Nenhuma confirmação de sucesso foi dada.");
+       return;
+      }
+      var fresh=snapshot&&snapshot.val();
+      if(!fresh||!Array.isArray(fresh.tx)){say("Firebase gravou, mas não foi possível validar os lançamentos. Atualize a página antes de importar novamente.");return;}
+      window.S=fresh;
+      window.sel="2026-11";
+      window.render();
+      var nov=fresh.tx.filter(function(x){return x&&x.date&&String(x.date).slice(0,7)==="2026-11";});
+      var income=nov.filter(function(x){return x.type==="e";}).reduce(function(a,x){return a+(Number(x.val)||0);},0);
+      var spent=nov.filter(function(x){return x.type==="g";}).reduce(function(a,x){return a+(Number(x.val)||0);},0);
+      var rounded=Math.round(spent*100)/100;
+      if(Math.abs(rounded-total)>0.01){
+       say("ATENÇÃO: Firebase confirmou, mas a soma gravada (R$ "+rounded.toFixed(2).replace(".",",")+") difere do Excel (R$ "+total.toFixed(2).replace(".",",")+"). Não importe novamente; envie esta mensagem para corrigirmos.");
+       return;
+      }
+      say("Importação confirmada no Firebase: "+additions.length+" categorias · entradas R$ "+income.toFixed(2).replace(".",",")+" · saídas R$ "+rounded.toFixed(2).replace(".",",")+".");
+      input.value="";
+    },false);
    }catch(err){say("Importação cancelada: "+(err&&err.message||err));}
   };
   reader.onerror=function(){say("Não foi possível ler o Excel.");};
