@@ -752,8 +752,8 @@ main{max-width:980px;padding:22px 18px 42px}
 <h2>Visão geral do grupo</h2><p class="form-help">Comparativo dos quatro integrantes no mês selecionado.</p>
 <div class="general-stats"><div><small>Entradas do grupo</small><b id="generalIncome">R$ 0,00</b></div><div><small>Despesas do grupo</small><b id="generalSpent">R$ 0,00</b></div><div><small>Saldo do grupo</small><b id="generalBalance">R$ 0,00</b></div></div>
 <div class="general-highlights"><div><small>Maior gasto</small><b id="generalTopSpent">—</b></div><div><small>Maior saldo positivo</small><b id="generalBestSaver">—</b></div></div>
-<div class="general-chart-wrap"><div><h2>Participação nos gastos</h2><div class="general-pie" id="generalPie" role="img" aria-label="Gráfico de pizza dos gastos por integrante"></div></div><div><h2>Gastos por pessoa</h2><div id="generalLegend"></div></div></div>
-<h2>Ranking de despesas</h2><div id="generalRanking"></div><p class="msg" id="generalStatus" role="status"></p>
+<div class="general-chart-wrap"><div><h2>Participação nos gastos por pessoa</h2><div class="general-pie" id="generalPie" role="img" aria-label="Gráfico de pizza dos gastos por integrante"></div><div id="generalLegend"></div></div><div><h2>Gastos por categoria (grupo)</h2><div class="general-pie" id="generalCategoryPie" role="img" aria-label="Gráfico de pizza dos gastos por categoria"></div><div id="generalCategoryLegend"></div></div></div>
+<h2>Ranking: quem gastou mais</h2><div id="generalRanking"></div><p class="msg" id="generalStatus" role="status"></p>
 </section>
 <div id="oth" hidden></div>
 <footer>Seus lançamentos ficam salvos na sua conta. Cada pessoa edita só os próprios dados.</footer>
@@ -1090,13 +1090,14 @@ function loadGeneral(){
 }
 function renderGeneral(results){
   var palette={"Vieira":"#D32F2F","Cauã":"#2878C8","Dilo":"#E0B323","Vareio":"#8B5CF6"};
+  var categoryColors=["#38BDF8","#F59E0B","#A78BFA","#34D399","#FB7185","#F97316","#94A3B8","#22D3EE","#C084FC"];
   var rows=results.map(function(item){
     var raw=item.data.tx||[];
     var txs=Array.isArray(raw)?raw:(typeof raw==="object"?Object.keys(raw).map(function(k){return raw[k];}):[]);
     txs=txs.filter(function(x){return x&&x.date&&String(x.date).slice(0,7)===sel;});
     var income=txs.filter(function(x){return x.type==="e";}).reduce(function(a,x){return a+(Number(x.val)||0);},0);
     var spent=txs.filter(function(x){return x.type==="g";}).reduce(function(a,x){return a+(Number(x.val)||0);},0);
-    return {name:item.name,income:income,spent:spent,balance:income-spent,color:palette[item.name]||"#AEB8C2"};
+    return {name:item.name,income:income,spent:spent,balance:income-spent,color:palette[item.name]||"#AEB8C2",txs:txs};
   });
   var totalSpent=rows.reduce(function(a,x){return a+x.spent;},0);
   var totalIncome=rows.reduce(function(a,x){return a+x.income;},0);
@@ -1107,18 +1108,25 @@ function renderGeneral(results){
   var best=rows.slice().sort(function(a,b){return b.balance-a.balance;})[0];
   $("generalTopSpent").textContent=ranked[0]&&ranked[0].spent>0?ranked[0].name+" · "+brl.format(ranked[0].spent):"Ainda sem gastos";
   $("generalBestSaver").textContent=best&&best.balance>0?best.name+" · "+brl.format(best.balance):"Nenhum saldo positivo";
-  var chart=$("generalPie"),legend=$("generalLegend");chart.textContent="";legend.textContent="";
-  var segments=[],cursor=0;
-  rows.forEach(function(x){
-    var pct=totalSpent?x.spent/totalSpent*100:0;
-    if(pct>0){segments.push(x.color+" "+cursor.toFixed(2)+"% "+(cursor+pct).toFixed(2)+"%");cursor+=pct;}
-    var line=el("div","general-legend-row"),dot=el("i","dot");dot.style.background=x.color;
-    line.appendChild(dot);line.appendChild(el("span","general-person",x.name));
-    line.appendChild(el("strong","general-amount",brl.format(x.spent)));
-    line.appendChild(el("small","general-percent",totalSpent?(pct.toFixed(1).replace(".",",")+"%"):"0%"));
-    legend.appendChild(line);
-  });
-  chart.style.background=totalSpent?"conic-gradient("+segments.join(",")+")":"#303943";
+  function drawPie(chartId,legendId,entries,total,labelKey,valueKey,colorFn){
+    var chart=$(chartId),legend=$(legendId);chart.textContent="";legend.textContent="";
+    var segments=[],cursor=0;
+    entries.forEach(function(x,i){
+      var value=Number(x[valueKey])||0,pct=total?value/total*100:0,color=colorFn(x,i);
+      if(pct>0){segments.push(color+" "+cursor.toFixed(2)+"% "+(cursor+pct).toFixed(2)+"%");cursor+=pct;}
+      var line=el("div","general-legend-row"),dot=el("i","dot");dot.style.background=color;
+      line.appendChild(dot);line.appendChild(el("span","general-person",x[labelKey]));
+      line.appendChild(el("strong","general-amount",brl.format(value)));
+      line.appendChild(el("small","general-percent",total?(pct.toFixed(1).replace(".",",")+"%"):"0%"));
+      legend.appendChild(line);
+    });
+    chart.style.background=total?"conic-gradient("+segments.join(",")+")":"#303943";
+  }
+  drawPie("generalPie","generalLegend",rows,totalSpent,"name","spent",function(x){return x.color;});
+  var cats={};
+  rows.forEach(function(person){person.txs.forEach(function(t){if(t.type==="g"){var c=t.cat||"Sem categoria";cats[c]=(cats[c]||0)+(Number(t.val)||0);}});});
+  var categoryRows=Object.keys(cats).map(function(name){return {name:name,spent:cats[name]};}).sort(function(a,b){return b.spent-a.spent;});
+  drawPie("generalCategoryPie","generalCategoryLegend",categoryRows,totalSpent,"name","spent",function(x,i){return categoryColors[i%categoryColors.length];});
   var ranking=$("generalRanking");ranking.textContent="";
   ranked.forEach(function(x,i){
     var line=el("div","general-rank"),name=el("div","general-rank-name");
@@ -1127,7 +1135,7 @@ function renderGeneral(results){
     var amount=el("strong",0,brl.format(x.spent));amount.style.color=x.color;
     line.appendChild(name);line.appendChild(amount);ranking.appendChild(line);
   });
-  $("generalStatus").textContent="Dados do grupo · "+mLabel(sel)+" · saldo calculado como entradas menos despesas.";
+  $("generalStatus").textContent="Comparativo de todos os integrantes · "+mLabel(sel)+" · categorias somadas do grupo.";
 }
 
 /* Notificações locais: observam novos lançamentos dos outros espaços enquanto a sessão está aberta. */
